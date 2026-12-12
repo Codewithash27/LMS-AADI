@@ -4,6 +4,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import {
   BarChart3,
   BookOpen,
+  BookOpenCheck,
   Bot,
   ChevronDown,
   ChevronRight,
@@ -138,6 +139,17 @@ export default function Sidebar({
           color: themeColor.primary,
         },
         {
+          id: "course-assistant",
+          label: "Course Assistant",
+          href: "/admin/course-assistant",
+          icon: (
+            <NavIcon>
+              <BookOpenCheck strokeWidth={2} />
+            </NavIcon>
+          ),
+          color: themeColor.primary,
+        },
+        {
           id: "theme-studio",
           label: "Theme Studio",
           href: "/admin/theme-studio",
@@ -196,6 +208,17 @@ export default function Sidebar({
         icon: (
           <NavIcon>
             <Bot strokeWidth={2} />
+          </NavIcon>
+        ),
+        color: themeColor.primary,
+      },
+      {
+        id: "course-assistant",
+        label: "Course Assistant",
+        href: "/student/course-assistant",
+        icon: (
+          <NavIcon>
+            <BookOpenCheck strokeWidth={2} />
           </NavIcon>
         ),
         color: themeColor.primary,

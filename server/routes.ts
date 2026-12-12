@@ -1,6 +1,7 @@
 import express, { type Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
+import { registerCourseAssistantRoutes } from "./course-assistant";
 import { setupAuth, hashPassword } from "./auth";
 import { chatWithAI, logAIChat, analyzeImage, handleImageUpload, uploadImage, generateImage } from "./ai";
 import { z } from "zod";
@@ -41,6 +42,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   
   // Set up authentication routes and middleware
   setupAuth(app);
+
+  // Course Assistant (AshGPT RAG service): see server/course-assistant.ts
+  registerCourseAssistantRoutes(app);
 
   // Middleware to check if user is authenticated
   const isAuthenticated = (req: any, res: any, next: any) => {

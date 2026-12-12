@@ -22,6 +22,7 @@ import AdminReports from "@/pages/admin/reports";
 import AdminProfile from "@/pages/admin/profile";
 import AdminGrading from "@/pages/admin/grading";
 import AdminThemeStudio from "@/pages/admin/theme-studio";
+import AdminCourseAssistant from "@/pages/admin/course-assistant";
 import { ThemeProvider } from "@/theme";
 
 // Student Pages
@@ -32,6 +33,7 @@ import StudentUpcomingExams from "@/pages/student/upcoming-exams";
 import StudentResults from "@/pages/student/results";
 import StudentProfile from "@/pages/student/profile";
 import StudentAIAssistant from "@/pages/student/ai-assistant";
+import StudentCourseAssistant from "@/pages/student/course-assistant";
 import StudentTakeQuiz from "@/pages/student/take-quiz";
 import StudentTakeExam from "@/pages/student/take-exam";
 
@@ -54,6 +56,7 @@ function Router() {
       <ProtectedRoute path="/admin/reports" component={AdminReports} roles={["admin", "superadmin"]} />
       <ProtectedRoute path="/admin/grading" component={AdminGrading} roles={["admin", "superadmin"]} />
       <ProtectedRoute path="/admin/theme-studio" component={AdminThemeStudio} roles={["admin", "superadmin"]} />
+      <ProtectedRoute path="/admin/course-assistant" component={AdminCourseAssistant} roles={["admin", "superadmin"]} />
       <ProtectedRoute path="/admin/profile" component={AdminProfile} roles={["admin", "superadmin"]} />
 
       {/* Student Routes */}
@@ -65,6 +68,7 @@ function Router() {
       <ProtectedRoute path="/student/upcoming-exams" component={StudentUpcomingExams} roles={["student"]} />
       <ProtectedRoute path="/student/results" component={StudentResults} roles={["student"]} />
       <ProtectedRoute path="/student/ai-assistant" component={StudentAIAssistant} roles={["student"]} />
+      <ProtectedRoute path="/student/course-assistant" component={StudentCourseAssistant} roles={["student"]} />
       <ProtectedRoute path="/student/profile" component={StudentProfile} roles={["student"]} />
 
       {/* Fallback to 404 */}
