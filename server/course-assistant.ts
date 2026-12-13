@@ -50,7 +50,7 @@ class ChatbotError extends Error {
 
 function config() {
   return {
-    url: (process.env.CHATBOT_URL || "http://127.0.0.1:8100").replace(/\/+$/, ""),
+    url: (process.env.CHATBOT_URL || "http://127.0.0.1:8101").replace(/\/+$/, ""),
     key: process.env.CHATBOT_SERVICE_KEY || "",
   };
 }
