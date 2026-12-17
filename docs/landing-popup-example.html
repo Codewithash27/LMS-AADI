@@ -1,0 +1,35 @@
+<!doctype html>
+<!--
+  Example: Buy buttons on the landing page (Hostinger) that open the Aadi Technology pop-up.
+
+  1. Replace https://YOUR-LMS-DOMAIN below with the live LMS address (both places).
+  2. Give each Buy button data-aadi-buy="<checkout link name>" from the LMS admin page
+     (Packages & Transactions → the /checkout/... part).
+  3. Ask whoever runs the LMS to add the landing page address to CHECKOUT_ALLOWED_ORIGINS,
+     e.g. CHECKOUT_ALLOWED_ORIGINS=https://aaditechnology.com,https://www.aaditechnology.com
+  In Hostinger Website Builder: add an "Embed code" / custom HTML block for the script tag,
+  and put data-aadi-buy on buttons via custom HTML (or call window.AadiCheckout.open("slug")).
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Aadi Technology courses</title>
+  </head>
+  <body style="font-family: system-ui, sans-serif; padding: 40px">
+    <h1>Our courses</h1>
+
+    <div style="display: flex; gap: 16px; flex-wrap: wrap">
+      <div style="border: 1px solid #ddd; border-radius: 12px; padding: 20px; width: 260px">
+        <h3>SQL Fundamentals &amp; Query Writing</h3>
+        <button data-aadi-buy="sql-fundamentals">Buy now</button>
+      </div>
+      <div style="border: 1px solid #ddd; border-radius: 12px; padding: 20px; width: 260px">
+        <h3>Agile Methodology With Scrum</h3>
+        <a href="#" data-aadi-buy="agile-scrum">Enroll</a>
+      </div>
+    </div>
+
+    <script src="https://YOUR-LMS-DOMAIN/embed/checkout-popup.js" data-lms="https://YOUR-LMS-DOMAIN" defer></script>
+  </body>
+</html>

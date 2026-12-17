@@ -348,7 +348,29 @@ async function fulfilOrder(orderId: number, payment: RzpPayment) {
   });
 }
 
+/**
+ * Lets the landing page (another domain, e.g. on Hostinger) read the public package list for its pop-up.
+ * Only origins listed in CHECKOUT_ALLOWED_ORIGINS, only these read-only routes, and never with cookies.
+ */
+const allowedOrigins = new Set(
+  (process.env.CHECKOUT_ALLOWED_ORIGINS || "")
+    .split(",")
+    .map((o) => o.trim().replace(/\/+$/, ""))
+    .filter(Boolean),
+);
+function allowLandingPage(req: Request, res: Response, next: () => void) {
+  const origin = req.headers.origin;
+  if (origin && allowedOrigins.has(origin)) {
+    res.setHeader("Access-Control-Allow-Origin", origin);
+    res.setHeader("Vary", "Origin");
+    res.setHeader("Access-Control-Allow-Methods", "GET");
+  }
+  next();
+}
+
 export function registerPaymentRoutes(app: Express) {
+  app.use("/api/checkout/packages", allowLandingPage); // also covers /:slug
+
   /** Public: packages for the landing page pop-up. */
   app.get(
     "/api/checkout/packages",

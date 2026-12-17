@@ -176,17 +176,20 @@ function PackageDialog({
   if (!open && loadedFor !== null) setLoadedFor(null);
 
   const descWords = wordCount(form.description);
-  // Picking a course fills in the name, link and description (only where still empty, so edits aren't lost).
+  // Picking a course fills in the name, link and description. A field is replaced when it's empty or still
+  // holds what the previously picked course filled in, so anything typed by hand is kept. The link of a
+  // saved package never changes on its own: links already shared would break.
   const pickCourse = (id: string) => {
     const c = courses.find((x) => String(x.id) === id);
     setForm((f) => {
       const next = { ...f, courseId: id };
       if (!c) return next;
-      if (!f.name.trim()) {
-        next.name = c.title;
-        if (!slugTouched) next.slug = slugify(c.title);
-      }
-      if (!f.description.trim()) next.description = plainText(c.description);
+      const prev = courses.find((x) => String(x.id) === f.courseId);
+      const untouched = (value: string, prevValue: string | undefined) => !value.trim() || (prevValue !== undefined && value.trim() === prevValue.trim());
+      if (untouched(f.name, prev?.title)) next.name = c.title;
+      // The link follows the package name unless it was typed by hand.
+      if (!editing && (!slugTouched || untouched(f.slug, prev && slugify(prev.title)))) next.slug = slugify(next.name);
+      if (untouched(f.description, prev && plainText(prev.description))) next.description = plainText(c.description);
       return next;
     });
   };
