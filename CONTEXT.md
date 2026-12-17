@@ -24,10 +24,10 @@ Read this first in a new session. Append a dated entry under **Log** after each 
 
 ## Next steps (in order)
 1. Webhook done and tested (commit pending). Push / PR only when the user says so (origin is a colleague's repo).
-2. Go-live checklist: colleague merges + deploys; run 3 migration scripts on live DB; Razorpay account already exists (check Live Mode keys + website domain registered); live keys + live webhook on server .env only; ₹1 real test then refund.
-3. Replace sample packages/placeholder courses with real ones; set real `WHATSAPP_GROUP_LINK`.
+2. Go-live checklist: colleague merges + deploys; run the 2 migrate-*.ts scripts + drizzle push for new tables on live DB (NEVER run seed-packages.ts on live: live LMS already has real courses with modules/videos; create packages via admin page picking real courses); Razorpay account already exists (check Live Mode keys + website domain registered); live keys + live webhook on server .env only; ₹1 real test then refund.
+3. Real courses/modules/videos already exist on the live LMS (local ones are placeholders). On live: create packages in admin page, set real `WHATSAPP_GROUP_LINK`.
 4. Landing page "Buy" buttons → `/checkout/<slug>` (packages list API: `GET /api/checkout/packages`).
-5. Show students their access end date on My Courses, with a renew link.
+5. DONE: My Courses shows access end date (amber + Renew in last 7 days) and an "Access ended" section with Renew -> /checkout/<slug>. API `GET /api/checkout/my-access` (time-limited enrollments only; renewSlug = package they bought if on sale, else any on-sale package with the course).
 6. Before going live: switch to `rzp_live_` keys in production `.env` only.
 
 ## Razorpay webhook (built 2026-12-17)
@@ -54,3 +54,4 @@ Read this first in a new session. Append a dated entry under **Log** after each 
 - 2026-12-17: Package form now picks ONE course from a dropdown (was checkboxes); API courseIds→courseId. Tested API (no/bad course rejected, create/update) + UI. Uncommitted.
 - 2026-12-17: Committed admin page (a56389d). Built Razorpay webhook (paid/failed/refund), tested with signed local events. Uncommitted. Next: user sets up ngrok + test-mode webhook to test with real events.
 - 2026-12-17: Real test-mode webhook test passed (paid with tab closed; refund locks access).
+- 2026-12-17: Student side: access end dates + Renew on My Courses (grid + list), tested as test buyer. Uncommitted.

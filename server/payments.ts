@@ -636,6 +636,49 @@ export function registerPaymentRoutes(app: Express) {
     }),
   );
 
+  /**
+   * The student's time-limited courses: when access ends, whether it already ended, and which package
+   * renews it (the one they bought, if still on sale, else any package on sale with that course).
+   * Courses with lifetime access are left out: there is nothing to show or renew.
+   */
+  app.get(
+    "/api/checkout/my-access",
+    wrap(async (req, res) => {
+      const user = requireUser(req);
+      const rows = await db
+        .select({
+          courseId: enrollments.courseId,
+          courseTitle: courses.title,
+          accessExpiresAt: enrollments.accessExpiresAt,
+          expired: sql<boolean>`${enrollments.accessExpiresAt} <= now()`,
+        })
+        .from(enrollments)
+        .innerJoin(courses, eq(courses.id, enrollments.courseId))
+        .where(and(eq(enrollments.userId, user.id), sql`${enrollments.accessExpiresAt} is not null`));
+      if (!rows.length) return res.json([]);
+
+      const courseIds = rows.map((r) => r.courseId);
+      const offers = await db
+        .select({ pkg: packages, courseId: packageCourses.courseId })
+        .from(packageCourses)
+        .innerJoin(packages, eq(packages.id, packageCourses.packageId))
+        .where(and(eq(packages.tenantId, user.tenantId), inArray(packageCourses.courseId, courseIds)));
+      const bought = await db
+        .select({ packageId: orders.packageId })
+        .from(orders)
+        .where(and(eq(orders.userId, user.id), inArray(orders.status, ["paid", "refunded"])))
+        .orderBy(desc(orders.id));
+
+      res.json(
+        rows.map((r) => {
+          const onSale = offers.filter((o) => o.courseId === r.courseId && isOnSale(o.pkg));
+          const preferred = onSale.find((o) => bought.some((b) => b.packageId === o.pkg.id)) ?? onSale[0];
+          return { ...r, renewSlug: preferred?.pkg.slug ?? null };
+        }),
+      );
+    }),
+  );
+
   /** Order details for the success page. The WhatsApp link is only given for paid orders. */
   app.get(
     "/api/checkout/orders/:id",

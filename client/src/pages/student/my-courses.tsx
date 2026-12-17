@@ -21,6 +21,8 @@ import {
   PlayCircle,
   LayoutGrid,
   List,
+  CalendarClock,
+  RefreshCw,
 } from "lucide-react";
 import { Progress } from "@/components/ui/progress";
 import { useQuery } from "@tanstack/react-query";
@@ -28,6 +30,40 @@ import { Link } from "wouter";
 import { TableCell, TableRow } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
 import { getCourseThumbnailSrc } from "@/lib/course-thumbnail";
+
+type CourseAccess = {
+  courseId: number;
+  courseTitle: string;
+  accessExpiresAt: string;
+  expired: boolean;
+  renewSlug: string | null;
+};
+
+const DAY = 86_400_000;
+const fmtDay = (d: string) =>
+  new Date(d).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+
+/** "Access until …" for time-limited courses; turns amber with a Renew link in the last 7 days. */
+function AccessNote({ access }: { access?: CourseAccess }) {
+  if (!access || access.expired) return null;
+  const daysLeft = Math.floor((new Date(access.accessExpiresAt).getTime() - Date.now()) / DAY);
+  const soon = daysLeft <= 7;
+  return (
+    <div className={cn("flex flex-wrap items-center gap-x-2 gap-y-1 text-sm", soon ? "font-medium text-amber-700" : "text-muted-foreground")}>
+      <CalendarClock className="h-3.5 w-3.5 shrink-0" />
+      <span>
+        {soon
+          ? `Access ends ${daysLeft < 1 ? "today" : daysLeft === 1 ? "in 1 day" : `in ${daysLeft} days`} (${fmtDay(access.accessExpiresAt)})`
+          : `Access until ${fmtDay(access.accessExpiresAt)}`}
+      </span>
+      {soon && access.renewSlug && (
+        <Link href={`/checkout/${access.renewSlug}`} className="text-primary underline-offset-2 hover:underline">
+          Renew
+        </Link>
+      )}
+    </div>
+  );
+}
 
 export default function StudentMyCourses() {
   const [searchTerm, setSearchTerm] = useState("");
@@ -40,6 +76,12 @@ export default function StudentMyCourses() {
   const { data: enrollments = [], isLoading: isLoadingEnrollments } = useQuery({
     queryKey: ["/api/enrollments/user"],
   });
+
+  const { data: access = [] } = useQuery<CourseAccess[]>({
+    queryKey: ["/api/checkout/my-access"],
+  });
+  const accessFor = (courseId: number) => access.find((a) => Number(a.courseId) === Number(courseId));
+  const ended = access.filter((a) => a.expired);
 
   // Enrollments are source of truth — never show catalog courses without assignment
   const enrolledCourseIds = new Set(
@@ -110,12 +152,14 @@ export default function StudentMyCourses() {
     <div className="py-12 text-center">
       <BookOpen className="mx-auto mb-4 h-12 w-12 text-muted-foreground/40" />
       <h3 className="mb-1 text-lg font-semibold">
-        {searchTerm ? "No matching courses" : "No courses assigned yet"}
+        {searchTerm ? "No matching courses" : ended.length ? "No active courses" : "No courses assigned yet"}
       </h3>
       <p className="text-[15px] text-muted-foreground">
         {searchTerm
           ? "Try a different search term."
-          : "Ask your administrator to assign courses to your account."}
+          : ended.length
+            ? "Your access has ended. Renew below to continue where you left off."
+            : "Ask your administrator to assign courses to your account."}
       </p>
     </div>
   );
@@ -207,6 +251,7 @@ export default function StudentMyCourses() {
                     <Clock className="h-3.5 w-3.5" />
                     {course.duration || "8"} weeks
                   </div>
+                  <AccessNote access={accessFor(course.id)} />
                 </CardContent>
                 <CardFooter className="border-t border-border p-3">
                   <Link href={`/student/my-courses/${course.id}`} className="w-full">
@@ -273,6 +318,9 @@ export default function StudentMyCourses() {
                       <p className="line-clamp-1 text-xs text-muted-foreground">
                         {course.description || "No description"}
                       </p>
+                      <div className="mt-1 [&>div]:text-xs">
+                        <AccessNote access={accessFor(course.id)} />
+                      </div>
                     </div>
                   </div>
                 </TableCell>
@@ -321,6 +369,34 @@ export default function StudentMyCourses() {
             );
           })}
         </DataTable>
+      )}
+
+      {!isLoadingEnrollments && ended.length > 0 && (
+        <section className="mt-8">
+          <h2 className="mb-1 text-lg font-semibold">Access ended</h2>
+          <p className="mb-3 text-[15px] text-muted-foreground">
+            Renew to open these courses again. Your progress is saved.
+          </p>
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
+            {ended.map((a) => (
+              <Card key={a.courseId} className="flex items-center justify-between gap-3 p-4">
+                <div className="min-w-0">
+                  <p className="truncate text-[15px] font-semibold">{a.courseTitle}</p>
+                  <p className="text-sm text-muted-foreground">Access ended on {fmtDay(a.accessExpiresAt)}</p>
+                </div>
+                {a.renewSlug ? (
+                  <Link href={`/checkout/${a.renewSlug}`}>
+                    <Button size="sm" className="shrink-0 gap-1.5">
+                      <RefreshCw className="h-4 w-4" /> Renew
+                    </Button>
+                  </Link>
+                ) : (
+                  <span className="shrink-0 text-sm text-muted-foreground">Contact us to renew</span>
+                )}
+              </Card>
+            ))}
+          </div>
+        </section>
       )}
     </DashboardLayout>
   );
