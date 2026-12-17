@@ -1,0 +1,18 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "lms-dev",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["node_modules/tsx/dist/cli.mjs", "server/index.ts"],
+      "port": 5000
+    },
+    {
+      "name": "lms-dev-5001",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["node_modules/tsx/dist/cli.mjs", "server/index.ts"],
+      "env": { "PORT": "5001" },
+      "port": 5001
+    }
+  ]
+}

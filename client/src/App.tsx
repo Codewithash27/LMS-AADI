@@ -8,6 +8,7 @@ import { SidebarProvider } from "@/hooks/use-sidebar";
 import { ProtectedRoute } from "@/lib/protected-route";
 import { LogoutProvider } from "@/components/auth/logout-provider";
 import AuthPage from "@/pages/auth-page";
+import { CheckoutPage, CheckoutSuccessPage } from "@/pages/checkout";
 
 // Admin Pages
 import AdminDashboard from "@/pages/admin/dashboard";
@@ -40,6 +41,8 @@ function Router() {
     <Switch>
       {/* Public Route */}
       <Route path="/auth" component={AuthPage} />
+      <Route path="/checkout/success/:id" component={CheckoutSuccessPage} />
+      <Route path="/checkout/:slug" component={CheckoutPage} />
 
       {/* Admin Routes */}
       <ProtectedRoute path="/" component={AdminDashboard} roles={["admin", "superadmin"]} />

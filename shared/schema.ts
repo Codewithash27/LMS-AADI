@@ -170,6 +170,8 @@ export const enrollments = pgTable(
     enrolledAt: timestamp("enrolled_at").notNull().defaultNow(),
     completedAt: timestamp("completed_at"),
     progress: integer("progress").notNull().default(0),
+    /** Set when access comes from a paid package with a time limit; null = no expiry (e.g. admin-assigned). */
+    accessExpiresAt: timestamp("access_expires_at"),
   },
   (table) => ({
     userCourseUnique: uniqueIndex("enrollments_user_course_uidx").on(
@@ -447,6 +449,150 @@ export const insertThemeTemplateSchema = createInsertSchema(themeTemplates).pick
 
 export type InsertThemeTemplate = z.infer<typeof insertThemeTemplateSchema>;
 export type ThemeTemplate = typeof themeTemplates.$inferSelect;
+
+// ---------------------------------------------------------------------------
+// Packages & payments (Razorpay)
+// ---------------------------------------------------------------------------
+
+export const packageTierSchema = z.enum(["basic", "pro", "premium"]);
+export type PackageTier = z.infer<typeof packageTierSchema>;
+
+/** A sellable package. Prices are stored in paise (₹1 = 100 paise), as Razorpay expects. */
+export const packages = pgTable(
+  "packages",
+  {
+    id: serial("id").primaryKey(),
+    tenantId: integer("tenant_id").notNull(),
+    name: text("name").notNull(),
+    /** URL-safe id used by the landing page pop-up, e.g. "sql-fundamentals". */
+    slug: text("slug").notNull(),
+    description: text("description"),
+    tier: text("tier"), // basic | pro | premium (optional)
+    pricePaise: integer("price_paise").notNull(), // offer price charged
+    originalPricePaise: integer("original_price_paise"), // crossed-out price
+    currency: text("currency").notNull().default("INR"),
+    /** How long access lasts after payment; null = lifetime. */
+    accessDays: integer("access_days"),
+    features: jsonb("features").$type<string[]>().notNull().default([]),
+    isActive: boolean("is_active").notNull().default(true),
+    publishStart: timestamp("publish_start"),
+    publishEnd: timestamp("publish_end"),
+    sortOrder: integer("sort_order").notNull().default(0),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (table) => ({
+    tenantSlugUnique: uniqueIndex("packages_tenant_slug_uidx").on(table.tenantId, table.slug),
+  })
+);
+
+export const insertPackageSchema = createInsertSchema(packages)
+  .pick({
+    tenantId: true,
+    name: true,
+    slug: true,
+    description: true,
+    tier: true,
+    pricePaise: true,
+    originalPricePaise: true,
+    currency: true,
+    accessDays: true,
+    features: true,
+    isActive: true,
+    publishStart: true,
+    publishEnd: true,
+    sortOrder: true,
+  })
+  .extend({
+    slug: z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "Use lowercase letters, numbers and dashes"),
+    tier: packageTierSchema.nullable().optional(),
+    pricePaise: z.number().int().positive(),
+    originalPricePaise: z.number().int().positive().nullable().optional(),
+    accessDays: z.number().int().positive().nullable().optional(),
+    features: z.array(z.string()).optional(),
+    courseIds: z.array(z.number().int().positive()).min(1).optional(),
+  });
+
+export type InsertPackage = z.infer<typeof insertPackageSchema>;
+export type Package = typeof packages.$inferSelect;
+
+/** Many-to-many: a package unlocks one or more courses. */
+export const packageCourses = pgTable(
+  "package_courses",
+  {
+    id: serial("id").primaryKey(),
+    packageId: integer("package_id").notNull(),
+    courseId: integer("course_id").notNull(),
+  },
+  (table) => ({
+    packageCourseUnique: uniqueIndex("package_courses_package_course_uidx").on(
+      table.packageId,
+      table.courseId
+    ),
+  })
+);
+
+export const insertPackageCourseSchema = createInsertSchema(packageCourses).pick({
+  packageId: true,
+  courseId: true,
+});
+
+export type InsertPackageCourse = z.infer<typeof insertPackageCourseSchema>;
+export type PackageCourse = typeof packageCourses.$inferSelect;
+
+export const orderStatusSchema = z.enum(["created", "paid", "failed", "refunded"]);
+export type OrderStatus = z.infer<typeof orderStatusSchema>;
+
+/**
+ * One row per checkout attempt. Name and amount are copied from the package at
+ * purchase time, so later price changes don't rewrite history.
+ */
+export const orders = pgTable(
+  "orders",
+  {
+    id: serial("id").primaryKey(),
+    tenantId: integer("tenant_id").notNull(),
+    userId: integer("user_id").notNull(),
+    packageId: integer("package_id").notNull(),
+    packageName: text("package_name").notNull(),
+    amountPaise: integer("amount_paise").notNull(),
+    currency: text("currency").notNull().default("INR"),
+    status: text("status").notNull().default("created"), // created | paid | failed | refunded
+    razorpayOrderId: text("razorpay_order_id").notNull(),
+    razorpayPaymentId: text("razorpay_payment_id"),
+    paymentMethod: text("payment_method"), // upi, card, netbanking, wallet...
+    failureReason: text("failure_reason"),
+    accessExpiresAt: timestamp("access_expires_at"), // null = lifetime
+    paidAt: timestamp("paid_at"),
+    emailSentAt: timestamp("email_sent_at"),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (table) => ({
+    razorpayOrderUnique: uniqueIndex("orders_razorpay_order_uidx").on(table.razorpayOrderId),
+    razorpayPaymentUnique: uniqueIndex("orders_razorpay_payment_uidx").on(table.razorpayPaymentId),
+    userIdx: index("orders_user_idx").on(table.userId),
+    tenantStatusIdx: index("orders_tenant_status_idx").on(table.tenantId, table.status),
+  })
+);
+
+export const insertOrderSchema = createInsertSchema(orders)
+  .pick({
+    tenantId: true,
+    userId: true,
+    packageId: true,
+    packageName: true,
+    amountPaise: true,
+    currency: true,
+    status: true,
+    razorpayOrderId: true,
+  })
+  .extend({
+    status: orderStatusSchema.optional(),
+  });
+
+export type InsertOrder = z.infer<typeof insertOrderSchema>;
+export type Order = typeof orders.$inferSelect;
 
 // Session table for connect-pg-simple (keeps Drizzle Kit from dropping or renaming it)
 export const session = pgTable("session", {

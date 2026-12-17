@@ -2,6 +2,7 @@ import express, { type Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { setupAuth, hashPassword } from "./auth";
+import { registerPaymentRoutes } from "./payments";
 import { chatWithAI, logAIChat, analyzeImage, handleImageUpload, uploadImage, generateImage } from "./ai";
 import { z } from "zod";
 import multer from "multer";
@@ -41,6 +42,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   
   // Set up authentication routes and middleware
   setupAuth(app);
+  registerPaymentRoutes(app);
 
   // Middleware to check if user is authenticated
   const isAuthenticated = (req: any, res: any, next: any) => {

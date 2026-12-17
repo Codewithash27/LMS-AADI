@@ -1,0 +1,1482 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Edu Transform · Packages flow (prototype)</title>
+<style>
+  :root {
+    --brand: #0e9f9a; --brand-2: #1d6fb8; --brand-soft: #e6f6f5;
+    --ink: #0f2a33; --ink-2: #4a5d66; --ink-3: #8a9aa2;
+    --line: #e6e1d8; --bg: #faf8f4; --card: #fff;
+    --ok: #16a34a; --ok-soft: #e8f7ee; --bad: #dc2626; --bad-soft: #fdecec;
+    --warn: #b45309; --warn-soft: #fff4d6; --wa: #25d366; --rzp: #2563eb;
+    --radius: 18px; --shadow: 0 1px 2px rgba(15,42,51,.04), 0 8px 24px rgba(15,42,51,.06);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body { font-family: "Poppins", "Segoe UI", system-ui, -apple-system, sans-serif; color: var(--ink); background: var(--bg); font-size: 14px; line-height: 1.5; }
+  button { font: inherit; cursor: pointer; }
+  input, select, textarea { font: inherit; color: inherit; }
+  a.lnk { color: var(--brand); font-weight: 600; cursor: pointer; text-decoration: none; }
+  a.lnk:hover { text-decoration: underline; }
+  .grad { background: linear-gradient(135deg, var(--brand), var(--brand-2)); }
+
+  /* Prototype chrome */
+  .proto-bar { position: sticky; top: 0; z-index: 50; background: #0f2a33; color: #fff; display: flex; align-items: center; gap: 14px; padding: 9px 18px; flex-wrap: wrap; }
+  .proto-bar .tag { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; opacity: .7; }
+  .steps { display: flex; gap: 6px; flex-wrap: wrap; }
+  .step { display: flex; align-items: center; gap: 7px; border: 1px solid rgba(255,255,255,.15); background: transparent; color: #cfe3e6; border-radius: 999px; padding: 4px 11px 4px 4px; font-size: 12px; }
+  .step b { width: 21px; height: 21px; border-radius: 50%; display: grid; place-items: center; background: rgba(255,255,255,.12); font-size: 11px; }
+  .step.active { background: #fff; color: var(--ink); }
+  .step.active b { background: var(--brand); color: #fff; }
+  .step.done b { background: var(--ok); color: #fff; }
+  .step.alt b { background: #f87171; color: #fff; }
+  .proto-bar .spacer { flex: 1; }
+  .reset { background: transparent; border: 1px solid rgba(255,255,255,.25); color: #fff; border-radius: 8px; padding: 5px 10px; font-size: 12px; }
+
+  /* Shell */
+  .app { display: grid; grid-template-columns: 236px 1fr; min-height: calc(100vh - 46px); }
+  .app.public { grid-template-columns: 1fr; }
+  .sidebar { background: #fff; border-right: 1px solid var(--line); padding: 18px 14px; }
+  .app.public .sidebar { display: none; }
+  .logo { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 16px; padding: 4px 8px 18px; }
+  .logo i { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; color: #fff; font-style: normal; }
+  .nav a { display: flex; align-items: center; gap: 10px; padding: 9px 12px; margin: 2px 0; border-radius: 10px; color: var(--ink-2); text-decoration: none; border-left: 4px solid transparent; cursor: pointer; }
+  .nav a:hover { background: #f4f1ea; }
+  .nav a.on { background: var(--brand-soft); color: var(--ink); border-left-color: var(--brand); font-weight: 600; }
+  .nav .sec { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: var(--ink-3); margin: 16px 12px 6px; }
+  .nav .new { margin-left: auto; font-size: 10px; background: var(--warn-soft); color: #8a6200; border-radius: 6px; padding: 1px 6px; }
+  .nav .count { margin-left: auto; font-size: 10.5px; background: var(--bad); color: #fff; border-radius: 999px; padding: 0 7px; }
+  .topbar { display: flex; align-items: center; gap: 14px; padding: 13px 28px; border-bottom: 1px solid var(--line); background: rgba(255,255,255,.85); backdrop-filter: blur(8px); position: sticky; top: 46px; z-index: 10; }
+  .topbar .links { display: flex; gap: 22px; margin-left: 24px; }
+  .topbar .links a { color: var(--ink-2); cursor: pointer; padding: 4px 0; }
+  .topbar .links a.on { color: var(--ink); font-weight: 600; box-shadow: inset 0 -2px 0 var(--brand); }
+  .topbar .grow { flex: 1; }
+  .chip { display: flex; align-items: center; gap: 8px; background: #f4f1ea; border-radius: 999px; padding: 4px 12px 4px 4px; font-size: 13px; }
+  .avatar { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-size: 12px; font-weight: 600; }
+  main { padding: 26px 28px 60px; max-width: 1200px; width: 100%; margin: 0 auto; }
+
+  /* Generic */
+  h1 { font-size: 24px; margin: 0 0 4px; }
+  h2 { font-size: 18px; margin: 0 0 12px; }
+  h3 { font-size: 15px; margin: 0 0 8px; }
+  .muted { color: var(--ink-2); }
+  .tiny { font-size: 12px; color: var(--ink-3); }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); }
+  .pad { padding: 22px; }
+  .row { display: flex; gap: 10px; align-items: center; }
+  .between { justify-content: space-between; }
+  .wrap { flex-wrap: wrap; }
+  .btn { border: 0; border-radius: 12px; padding: 10px 18px; font-weight: 600; color: #fff; background: linear-gradient(135deg, var(--brand), var(--brand-2)); display: inline-flex; align-items: center; gap: 8px; justify-content: center; white-space: nowrap; }
+  .btn:hover { filter: brightness(1.05); }
+  .btn.ghost { background: #fff; color: var(--ink); border: 1px solid var(--line); }
+  .btn.danger { background: var(--bad); }
+  .btn.dghost { background: #fff; color: var(--bad); border: 1px solid #f3c4c4; }
+  .btn.wa { background: var(--wa); }
+  .btn.rzp { background: var(--rzp); }
+  .btn.block { width: 100%; }
+  .btn.sm { padding: 6px 11px; font-size: 12.5px; border-radius: 9px; }
+  .btn[disabled] { opacity: .55; cursor: not-allowed; }
+  .pill { display: inline-flex; align-items: center; gap: 4px; padding: 2px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+  .pill.ok { background: var(--ok-soft); color: var(--ok); }
+  .pill.off { background: #f1efe9; color: var(--ink-2); }
+  .pill.bad { background: var(--bad-soft); color: var(--bad); }
+  .pill.warn { background: var(--warn-soft); color: var(--warn); }
+  .pill.ai { background: #efe9ff; color: #5b3fd1; }
+  .pill.blue { background: #e7efff; color: var(--rzp); }
+  label.f { display: block; font-size: 12.5px; font-weight: 600; margin: 0 0 6px; }
+  .in { width: 100%; border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px; background: #fff; outline: none; }
+  .in:focus { border-color: var(--brand); box-shadow: 0 0 0 3px rgba(14,159,154,.15); }
+  .in.err { border-color: var(--bad); }
+  .ferr { color: var(--bad); font-size: 12px; min-height: 0; margin-top: 4px; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 14px; }
+  .field { margin-bottom: 13px; }
+  .checks { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 14px; }
+  .checks label { display: flex; gap: 8px; align-items: center; font-size: 13px; cursor: pointer; }
+  .checks input { accent-color: var(--brand); width: 16px; height: 16px; }
+  .tick { color: var(--brand); font-weight: 700; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { text-align: left; padding: 12px 10px; border-bottom: 1px solid var(--line); font-size: 13px; vertical-align: middle; }
+  th { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--ink-3); font-weight: 600; }
+  tr:last-child td { border-bottom: 0; }
+  code { font-size: 12px; background: #f4f1ea; padding: 1px 6px; border-radius: 6px; }
+  .note { border: 1px dashed #c9b98f; background: #fffaf0; color: #6b5a2e; border-radius: 12px; padding: 10px 14px; font-size: 12.5px; }
+  .toast { position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%) translateY(20px); opacity: 0; background: var(--ink); color: #fff; padding: 10px 18px; border-radius: 12px; font-size: 13px; transition: .25s; z-index: 300; max-width: 90vw; }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  .tabs { display: flex; gap: 4px; background: #f4f1ea; border-radius: 12px; padding: 4px; margin-bottom: 14px; }
+  .tabs button { flex: 1; border: 0; background: transparent; padding: 7px; border-radius: 9px; color: var(--ink-2); font-weight: 600; font-size: 13px; }
+  .tabs button.on { background: #fff; color: var(--ink); box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+
+  /* Admin packages */
+  .pkg-ico { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; font-size: 20px; background: var(--brand-soft); flex: none; }
+  .price-cell b { font-size: 14px; }
+  .price-cell s { color: var(--ink-3); font-size: 12px; margin-left: 4px; }
+  .filters { display: flex; gap: 6px; }
+  .filters button { border: 1px solid var(--line); background: #fff; border-radius: 999px; padding: 4px 12px; font-size: 12.5px; color: var(--ink-2); }
+  .filters button.on { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .linkcut { max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: inline-block; vertical-align: bottom; }
+
+  /* Pricing */
+  .center { text-align: center; }
+  .plans { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 18px; margin-top: 26px; align-items: stretch; }
+  .plan { padding: 26px 22px; display: flex; flex-direction: column; position: relative; text-align: center; }
+  .plan.pop { border: 2px solid var(--brand); box-shadow: 0 12px 34px rgba(14,159,154,.18); }
+  .plan .badge { position: absolute; top: -12px; left: 50%; transform: translateX(-50%); color: #fff; font-size: 11.5px; font-weight: 600; padding: 3px 12px; border-radius: 999px; }
+  .plan .emoji { font-size: 30px; }
+  .plan .name { font-weight: 700; font-size: 16px; margin-top: 6px; }
+  .plan .price { font-size: 30px; font-weight: 800; margin: 6px 0 0; }
+  .plan .was { color: var(--ink-3); font-size: 13px; }
+  .plan .was s { font-size: 14px; }
+  .plan ul { list-style: none; padding: 0; margin: 14px 0 16px; text-align: left; flex: 1; }
+  .plan li { display: flex; gap: 8px; padding: 4px 0; font-size: 13px; color: var(--ink-2); }
+  .ends { font-size: 12px; color: var(--warn); margin-bottom: 12px; font-weight: 600; }
+
+  /* Landing */
+  .land { display: grid; grid-template-columns: 1.45fr 1fr; gap: 20px; align-items: start; }
+  .hero { color: #fff; border-radius: 24px; padding: 34px; position: relative; overflow: hidden; min-height: 230px; }
+  .hero::after { content: ""; position: absolute; right: -80px; top: -80px; width: 340px; height: 340px; border-radius: 50%; background: radial-gradient(circle, rgba(255,255,255,.18), transparent 70%); }
+  .hero h1 { font-size: 32px; line-height: 1.15; max-width: 470px; }
+  .hero .tagline { font-size: 18px; opacity: .92; margin: 8px 0 12px; }
+  .hero p { max-width: 520px; opacity: .9; margin: 0; }
+  .hero .tech { position: absolute; right: 30px; top: 30px; display: grid; grid-template-columns: repeat(2, 50px); gap: 9px; }
+  .hero .tech span { width: 50px; height: 50px; border-radius: 14px; background: rgba(255,255,255,.14); display: grid; place-items: center; font-weight: 700; font-size: 13px; }
+  .incl { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 24px; }
+  .incl div { display: flex; gap: 8px; align-items: flex-start; }
+  .buy { position: sticky; top: 120px; }
+  .buy .big { font-size: 32px; font-weight: 800; line-height: 1.1; }
+  .buy .was { color: var(--ink-3); }
+  .buy .was s { font-size: 15px; }
+  .signed { display: flex; gap: 10px; align-items: center; background: var(--ok-soft); border-radius: 12px; padding: 10px 12px; margin: 14px 0; }
+  .rzp-url { display: flex; gap: 6px; align-items: center; background: #f5f8fc; border: 1px solid #dbe5f5; border-radius: 10px; padding: 7px 10px; font-size: 12px; color: var(--ink-2); margin-top: 10px; word-break: break-all; }
+  .skeleton { background: linear-gradient(90deg, rgba(255,255,255,.12), rgba(255,255,255,.3), rgba(255,255,255,.12)); background-size: 200% 100%; animation: sh 1.1s infinite; border-radius: 8px; height: 16px; margin: 8px 0; }
+  @keyframes sh { to { background-position: -200% 0; } }
+
+  /* Modals */
+  .overlay { position: fixed; inset: 0; background: rgba(15,42,51,.45); display: none; place-items: center; z-index: 100; padding: 20px; overflow: auto; }
+  .overlay.show { display: grid; }
+  .dialog { background: #fff; border-radius: 20px; box-shadow: 0 30px 80px rgba(0,0,0,.25); width: 560px; max-width: 100%; position: relative; }
+  .dialog.wide { width: 760px; }
+  .dialog .hd { padding: 18px 22px; border-bottom: 1px solid var(--line); display: flex; align-items: center; justify-content: space-between; }
+  .dialog .bd { padding: 20px 22px; max-height: calc(100vh - 190px); overflow: auto; }
+  .dialog .ft { padding: 14px 22px; border-top: 1px solid var(--line); display: flex; gap: 10px; justify-content: flex-end; }
+  .x { background: none; border: 0; font-size: 22px; color: var(--ink-3); line-height: 1; }
+
+  /* Checkout (mock Razorpay hosted page) */
+  .browser { width: 760px; max-width: 100%; border-radius: 14px; overflow: hidden; background: #fff; box-shadow: 0 30px 80px rgba(0,0,0,.28); }
+  .addr { background: #eef1f5; padding: 8px 12px; display: flex; align-items: center; gap: 10px; font-size: 12.5px; color: #44505c; }
+  .addr .dots i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; background: #cfd5dc; }
+  .addr .bar { flex: 1; background: #fff; border-radius: 8px; padding: 5px 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .checkout { display: grid; grid-template-columns: 250px 1fr; }
+  .checkout .left { background: #f5f8fc; padding: 24px; display: flex; flex-direction: column; gap: 8px; }
+  .checkout .gw { font-weight: 800; font-style: italic; color: #1a3a8a; font-size: 20px; }
+  .checkout .amt { font-size: 30px; font-weight: 800; margin-top: 16px; }
+  .checkout .right { padding: 22px 24px; position: relative; min-height: 400px; }
+  .methods button { width: 100%; display: flex; align-items: center; gap: 12px; text-align: left; background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 11px 14px; margin-bottom: 8px; }
+  .methods button.on { border-color: var(--rzp); box-shadow: 0 0 0 3px rgba(37,99,235,.12); }
+  .methods .dot { width: 16px; height: 16px; border-radius: 50%; border: 2px solid #b6c2cf; flex: none; }
+  .methods button.on .dot { border: 5px solid var(--rzp); }
+  .spinner { width: 34px; height: 34px; border: 3px solid #dbe5f5; border-top-color: var(--rzp); border-radius: 50%; animation: spin .8s linear infinite; margin: 0 auto 10px; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* Result screens */
+  .result { max-width: 580px; margin: 6px auto; text-align: center; padding: 36px 32px; position: relative; overflow: hidden; }
+  .bigcheck { width: 84px; height: 84px; border-radius: 50%; display: grid; place-items: center; margin: 0 auto 14px; color: #fff; font-size: 42px; background: var(--ok); }
+  .confetti i { position: absolute; width: 9px; height: 9px; border-radius: 2px; opacity: .8; animation: fall 2.6s ease-in infinite; }
+  @keyframes fall { from { transform: translateY(-30px) rotate(0); } to { transform: translateY(420px) rotate(300deg); opacity: 0; } }
+  .activated { display: flex; gap: 14px; align-items: center; text-align: left; background: var(--brand-soft); border-radius: 14px; padding: 14px 18px; margin: 20px 0 10px; }
+  .mailbox { display: flex; gap: 12px; align-items: center; text-align: left; border: 1px solid #dbe5f5; background: #f5f8fc; border-radius: 14px; padding: 12px 16px; margin: 10px 0 16px; }
+  .enrolled { text-align: left; font-size: 13px; margin: 10px 0 16px; }
+  .enrolled span { display: inline-block; background: #f4f1ea; border-radius: 8px; padding: 3px 9px; margin: 3px 4px 0 0; }
+  .wa-head { background: linear-gradient(180deg, #1fa855, #25d366); height: 110px; margin: -36px -32px 0; }
+  .wa-icon { width: 92px; height: 92px; border-radius: 50%; background: #fff; display: grid; place-items: center; font-size: 46px; margin: -46px auto 12px; position: relative; box-shadow: 0 8px 24px rgba(0,0,0,.12); }
+  .or { display: flex; align-items: center; gap: 10px; color: var(--ink-3); margin: 14px 0; font-size: 12px; }
+  .or::before, .or::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+
+  /* Email preview */
+  .email { border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+  .email .meta { background: #f7f5f0; padding: 12px 16px; font-size: 12.5px; color: var(--ink-2); }
+  .email .meta b { color: var(--ink); }
+  .email .body { padding: 22px; }
+  .email .banner { color: #fff; padding: 18px 20px; border-radius: 12px; margin-bottom: 16px; }
+  .email table td { padding: 7px 0; border: 0; }
+  .email table td:first-child { color: var(--ink-3); width: 150px; }
+
+  /* WhatsApp reminder */
+  .wa-preview { background: #e5ddd5; border-radius: 14px; padding: 16px; }
+  .bubble { background: #dcf8c6; border-radius: 10px 10px 2px 10px; padding: 10px 12px; margin-left: auto; max-width: 88%; white-space: pre-wrap; font-size: 13px; box-shadow: 0 1px 1px rgba(0,0,0,.08); }
+
+  /* Dashboard */
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 20px; }
+  .stat { padding: 16px 18px; }
+  .stat .v { font-size: 24px; font-weight: 800; }
+  .empty { text-align: center; padding: 36px; color: var(--ink-2); }
+
+  /* Page builder bar (admin) */
+  .builder { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; background: #0f2a33; color: #fff; border-radius: 14px; padding: 8px 12px; margin-bottom: 14px; font-size: 13px; }
+  .builder select { background: #1b3a45; color: #fff; border: 1px solid rgba(255,255,255,.2); border-radius: 8px; padding: 5px 8px; font-size: 12.5px; }
+  .builder .btn.ghost { background: transparent; color: #fff; border-color: rgba(255,255,255,.25); }
+
+  /* AI landing page */
+  .lp { --lp-bg: #ecfbf8; --ac: #0e9f9a; --ac2: #1d6fb8; --on-ac: #fff; }
+  .lp-hero { border-radius: 26px; padding: 40px; display: grid; grid-template-columns: 1.1fr 1fr; gap: 28px; align-items: center; background: var(--lp-bg); color: var(--ink); position: relative; overflow: hidden; border: 1px solid rgba(0,0,0,.05); }
+  .lp.dark .lp-hero { color: #fff; border-color: transparent; }
+  .lp-hero .eyebrow { display: inline-flex; gap: 6px; align-items: center; font-size: 12.5px; font-weight: 600; padding: 5px 12px; border-radius: 999px; background: color-mix(in srgb, var(--ac) 16%, transparent); color: var(--ac); }
+  .lp-hero h1 { font-size: 40px; line-height: 1.12; margin: 14px 0 8px; letter-spacing: -.5px; }
+  .lp-hero .tagline { font-size: 19px; font-weight: 600; color: var(--ac); }
+  .lp-hero p { margin: 10px 0 0; max-width: 520px; opacity: .85; font-size: 15px; }
+  .btn.lp-cta { background: var(--ac); color: var(--on-ac); padding: 12px 20px; font-size: 14.5px; box-shadow: 0 8px 22px color-mix(in srgb, var(--ac) 35%, transparent); }
+  .btn.lp-ghost { background: transparent; color: inherit; border: 1px solid color-mix(in srgb, currentColor 25%, transparent); padding: 12px 18px; }
+  .lp-stats { display: flex; gap: 26px; margin-top: 26px; flex-wrap: wrap; }
+  .lp-stats b { display: block; font-size: 24px; line-height: 1.1; color: var(--ac); }
+  .lp-stats small { font-size: 12px; opacity: .7; text-transform: uppercase; letter-spacing: .06em; }
+  .lp-art { position: relative; }
+  .lp-art svg { width: 100%; height: auto; display: block; }
+  .aitag { position: absolute; bottom: 4px; right: 6px; font-size: 11px; background: rgba(0,0,0,.5); color: #fff; padding: 2px 9px; border-radius: 999px; }
+  .lp-sec { margin-bottom: 16px; }
+  .lp-sec h2 { display: flex; align-items: center; gap: 10px; }
+  .h-ic { width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center; font-size: 16px; background: color-mix(in srgb, var(--ac) 14%, #fff); }
+  .road { display: grid; gap: 10px; }
+  .road .st { display: flex; gap: 12px; align-items: center; padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px; }
+  .road .n { width: 32px; height: 32px; border-radius: 10px; background: var(--ac); color: var(--on-ac); display: grid; place-items: center; font-weight: 700; flex: none; }
+  .builds, .aud { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+  .aud { grid-template-columns: repeat(3, 1fr); }
+  .builds > div, .aud > div { border: 1px solid var(--line); border-radius: 14px; padding: 14px; background: color-mix(in srgb, var(--ac) 5%, #fff); }
+  .builds span, .aud span { font-size: 22px; display: block; margin-bottom: 6px; }
+  .lp details { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; margin-bottom: 8px; }
+  .lp summary { cursor: pointer; font-weight: 600; }
+  .lp details .muted { margin-top: 8px; }
+  .lp .tick { color: var(--ac); }
+  .cd { display: flex; gap: 6px; margin: 6px 0 4px; }
+  .cd div { flex: 1; background: #f4f1ea; border-radius: 10px; text-align: center; padding: 6px 0; }
+  .cd b { display: block; font-size: 19px; line-height: 1.2; font-variant-numeric: tabular-nums; }
+  .cd span { font-size: 10.5px; color: var(--ink-3); text-transform: uppercase; }
+  /* full-screen landing */
+  .lp-body { padding-top: 20px; }
+  .app.fullbleed main { max-width: none; padding: 0; }
+  .app.fullbleed .builder { border-radius: 0; margin: 0; padding: 8px max(28px, calc((100% - 1144px) / 2)); }
+  .app.fullbleed .lp-hero { border-radius: 0; border: 0; min-height: calc(100vh - 150px); padding: 56px max(28px, calc((100% - 1144px) / 2)); gap: 48px; }
+  .app.fullbleed .lp-hero h1 { font-size: clamp(34px, 4.2vw, 56px); }
+  .app.fullbleed .lp-hero p { font-size: 16.5px; max-width: 560px; }
+  .app.fullbleed .lp-art svg { max-height: 62vh; }
+  .app.fullbleed .lp-body { max-width: 1200px; margin: 0 auto; padding: 36px 28px 70px; }
+  .app.fullbleed .lp.dark .lp-body { padding-top: 36px; }
+  .scroll-hint { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); font-size: 12px; opacity: .65; display: none; animation: bob 1.8s ease-in-out infinite; }
+  .app.fullbleed .scroll-hint { display: block; }
+  @keyframes bob { 50% { transform: translate(-50%, 5px); } }
+  /* tiers + course-detail landing (reference layout) */
+  .tier { display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px; font-weight: 700; padding: 3px 10px; border-radius: 999px; white-space: nowrap; }
+  .tier.basic { background: #e6f0fb; color: #1d5fa8; } .tier.pro { background: #efe7fd; color: #6d36c9; } .tier.premium { background: #fff1cf; color: #9a6400; }
+  .tierpick { display: flex; gap: 8px; flex-wrap: wrap; }
+  .tierpick label { cursor: pointer; } .tierpick input { position: absolute; opacity: 0; }
+  .tierpick .tier { padding: 8px 14px; font-size: 13px; border: 2px solid transparent; }
+  .tierpick input:checked + .tier { border-color: currentColor; box-shadow: 0 0 0 3px rgba(0,0,0,.05); }
+  .tierpick input:focus-visible + .tier { outline: 2px solid var(--brand); outline-offset: 2px; }
+  .crumb { font-size: 12.5px; opacity: .7; margin-bottom: 12px; } .crumb a { cursor: pointer; text-decoration: underline; }
+  .badges { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+  .bdg { font-size: 12px; font-weight: 600; padding: 4px 11px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--ac) 45%, transparent); color: var(--ac); background: color-mix(in srgb, var(--ac) 10%, transparent); }
+  .bdg.hot { color: #d97706; border-color: #f59e0b88; background: #f59e0b1a; }
+  .facts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
+  .facts span { font-size: 13px; padding: 7px 12px; border-radius: 10px; background: color-mix(in srgb, currentColor 8%, transparent); border: 1px solid color-mix(in srgb, currentColor 12%, transparent); }
+  .lp-tabs { position: sticky; top: 112px; z-index: 8; display: flex; gap: 4px; overflow-x: auto; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 6px; margin-bottom: 16px; box-shadow: var(--shadow); }
+  .lp-tabs a { cursor: pointer; white-space: nowrap; font-size: 13px; font-weight: 600; padding: 7px 12px; border-radius: 9px; color: var(--ink-2); }
+  .lp-tabs a:hover { background: var(--brand-soft); color: var(--ink); }
+  .lp-sec { scroll-margin-top: 170px; }
+  .tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  .tiles div { border-radius: 12px; padding: 12px; border: 1.5px solid; } .tiles small { display: block; font-size: 10.5px; text-transform: uppercase; letter-spacing: .06em; font-weight: 700; margin-bottom: 4px; }
+  .tiles .t1 { border-color: #93c5fd; background: #eff6ff; } .tiles .t1 small { color: #1d4ed8; }
+  .tiles .t2 { border-color: #c4b5fd; background: #f5f3ff; } .tiles .t2 small { color: #6d28d9; }
+  .tiles .t3 { border-color: #fcd34d; background: #fffbeb; } .tiles .t3 small { color: #b45309; }
+  .tiles .t4 { border-color: #86efac; background: #f0fdf4; } .tiles .t4 small { color: #15803d; }
+  .nums { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 10px; }
+  .nums div { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; } .nums small { font-size: 12px; color: var(--ink-3); } .nums b { display: block; font-size: 20px; }
+  .qf { width: 100%; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; border-collapse: separate; border-spacing: 0; }
+  .qf td { padding: 10px 14px; border-bottom: 1px solid var(--line); font-size: 13.5px; } .qf tr:last-child td { border-bottom: 0; }
+  .qf td:first-child { width: 42%; color: var(--ink-3); font-size: 12px; text-transform: uppercase; letter-spacing: .04em; background: #faf8f4; }
+  .learn2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 22px; } .learn2 div { display: flex; gap: 8px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; } .chips span { font-size: 12.5px; padding: 5px 12px; border-radius: 999px; background: color-mix(in srgb, var(--ac) 10%, #fff); border: 1px solid color-mix(in srgb, var(--ac) 30%, transparent); }
+  details.mod { border: 1px solid var(--line); border-radius: 14px; margin-bottom: 10px; padding: 0; }
+  details.mod summary { display: flex; gap: 12px; align-items: center; padding: 12px 14px; cursor: pointer; list-style: none; }
+  details.mod summary::-webkit-details-marker { display: none; }
+  details.mod summary .n { width: 32px; height: 32px; border-radius: 10px; background: var(--ac); color: var(--on-ac); display: grid; place-items: center; font-weight: 700; flex: none; }
+  details.mod summary small { display: block; font-size: 11px; color: var(--ac); font-weight: 700; text-transform: uppercase; letter-spacing: .05em; }
+  details.mod .lessons { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 18px; padding: 4px 16px 14px 58px; font-size: 13.5px; color: var(--ink-2); }
+  .cert { border-radius: 16px; padding: 10px; background: linear-gradient(135deg, var(--ac), var(--ac2)); }
+  .cert-in { background: #fffdf7; border-radius: 10px; padding: 26px; text-align: center; border: 2px solid #e8dcc0; }
+  .cert-in small { letter-spacing: .2em; font-weight: 700; color: var(--ink-3); } .cert-in .ct { font-family: Georgia, serif; font-size: 26px; margin: 6px 0 10px; }
+  .cert-in .cn { font-family: Georgia, serif; font-size: 22px; font-style: italic; margin: 6px 0; color: var(--ac); }
+  .fee { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; padding: 16px; border-radius: 14px; background: color-mix(in srgb, var(--ac) 8%, #fff); border: 1px solid color-mix(in srgb, var(--ac) 25%, transparent); }
+  .fee small { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--ink-3); font-weight: 700; }
+  .fee .big s { font-size: 16px; color: var(--ink-3); font-weight: 500; } .fee .save { color: var(--ok); font-weight: 700; font-size: 13.5px; }
+  .incl-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
+  .incl-grid div { border: 1px solid var(--line); border-radius: 12px; padding: 12px 12px 12px 46px; position: relative; }
+  .incl-grid span { position: absolute; left: 12px; top: 11px; font-size: 20px; } .incl-grid b { font-size: 13.5px; }
+  .paychips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 14px; font-size: 12.5px; }
+  .paychips b { margin-right: 6px; } .paychips span { border: 1px solid var(--line); border-radius: 6px; padding: 3px 8px; background: #fff; font-weight: 600; }
+  .buy { padding: 0 !important; overflow: hidden; }
+  .buy .prev { position: relative; height: 150px; background: var(--lp-bg); overflow: hidden; display: grid; place-items: center; }
+  .buy .prev svg { width: 100%; height: 100%; } .buy .prev .tier-on { position: absolute; top: 10px; left: 10px; }
+  .incl-list { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); display: grid; gap: 7px; font-size: 13.5px; }
+  .incl-list div { display: flex; gap: 9px; } .incl-list span { width: 20px; text-align: center; }
+  .app.fullbleed .lp-hero { min-height: calc(100vh - 150px); }
+  .fee .big { font-size: 30px; font-weight: 800; line-height: 1.15; }
+  .buy .prev { height: 120px; }
+  .land > * { min-width: 0; }
+  /* whole landing page follows the AI-picked theme */
+  .lp { color: var(--ink); --card: #fff; --line: color-mix(in srgb, var(--ac) 20%, #e6e1d8); --brand-soft: color-mix(in srgb, var(--ac) 12%, #fff); }
+  .lp.dark { --ink: #eef3f6; --ink-2: rgba(238,243,246,.78); --ink-3: rgba(238,243,246,.55); --line: rgba(255,255,255,.11); --card: color-mix(in srgb, var(--lp-bg) 90%, #fff); --brand-soft: color-mix(in srgb, var(--ac) 18%, transparent); --shadow: 0 10px 30px rgba(0,0,0,.25); }
+  .app.fullbleed .lp { background: var(--lp-bg); min-height: calc(100vh - 150px); }
+  .app.fullbleed .lp-hero { border-bottom: 1px solid var(--line); }
+  .lp .h-ic { background: color-mix(in srgb, var(--ac) 16%, var(--card)); }
+  .lp .builds > div, .lp .aud > div { background: color-mix(in srgb, var(--ac) 6%, var(--card)); }
+  .lp .cd div { background: color-mix(in srgb, var(--ac) 10%, var(--card)); }
+  .lp .qf td:first-child { background: color-mix(in srgb, var(--ac) 6%, var(--card)); }
+  .lp .chips span { background: color-mix(in srgb, var(--ac) 12%, var(--card)); }
+  .lp .fee { background: color-mix(in srgb, var(--ac) 10%, var(--card)); }
+  .lp .paychips span { background: var(--card); }
+  .lp .rzp-url { background: color-mix(in srgb, var(--ac) 6%, var(--card)); border-color: var(--line); }
+  .lp .btn.ghost { background: transparent; color: var(--ink); border-color: color-mix(in srgb, var(--ink) 25%, transparent); }
+  .lp .btn.rzp, .lp .fee .btn { background: var(--ac); color: var(--on-ac); }
+  .lp .lp-tabs a.on, .lp .lp-tabs a:hover { background: var(--brand-soft); color: var(--ink); }
+  .lp.dark .tiles div { background: color-mix(in srgb, currentColor 5%, transparent); }
+  .lp.dark .tiles .t1 small { color: #93c5fd; } .lp.dark .tiles .t2 small { color: #c4b5fd; } .lp.dark .tiles .t3 small { color: #fcd34d; } .lp.dark .tiles .t4 small { color: #86efac; }
+  .lp.dark .signed { background: color-mix(in srgb, var(--ac) 14%, transparent); }
+  .lp.dark .note { background: rgba(255,255,255,.05); color: var(--ink-2); border-color: var(--line); }
+  .lp.dark .pill.ok { background: rgba(22,163,74,.2); color: #86efac; }
+  .lp.dark .bdg.hot { color: #fbbf24; }
+  .lp.dark .skel-l { background: linear-gradient(90deg, rgba(255,255,255,.06), rgba(255,255,255,.14), rgba(255,255,255,.06)); background-size: 200% 100%; }
+  /* top navigation takes the page theme too */
+  .app.fullbleed.lp-themed .topbar { background: color-mix(in srgb, var(--lp-bg) 92%, transparent); border-bottom-color: color-mix(in srgb, var(--ac) 20%, transparent); }
+  .app.fullbleed.lp-dark .topbar { color: #eef3f6; }
+  .app.fullbleed.lp-dark .topbar .links a { color: rgba(238,243,246,.75); }
+  .app.fullbleed.lp-dark .topbar .chip, .app.fullbleed.lp-dark .topbar .btn.ghost { background: rgba(255,255,255,.08); color: #eef3f6; border-color: rgba(255,255,255,.18); }
+
+  @media (max-width: 760px) { .tiles, .nums { grid-template-columns: 1fr 1fr; } .learn2, .incl-grid, details.mod .lessons { grid-template-columns: 1fr; } details.mod .lessons { padding-left: 16px; } .lp-tabs { top: 0; } }
+  /* style personalities */
+  .lp.s-tech .eyebrow, .lp.s-tech .lp-stats small { font-family: Consolas, "Courier New", monospace; }
+  .lp.s-tech .lp-hero { background: radial-gradient(circle at 85% 10%, color-mix(in srgb, var(--ac2) 30%, transparent), transparent 45%), var(--lp-bg); }
+  .lp.s-premium .lp-hero h1, .lp.s-premium .lp-sec h2 { font-family: Georgia, "Times New Roman", serif; font-weight: 600; letter-spacing: 0; }
+  .lp.s-premium .lp-hero { background: linear-gradient(160deg, var(--lp-bg), #2a2318); }
+  .lp.s-premium .lp-hero .tagline { font-style: italic; }
+  .lp.s-bright .lp-hero { border-radius: 38px; }
+  .lp.s-bright .lp-hero h1 { font-weight: 800; }
+  .lp.s-bright .road .n, .lp.s-bright .h-ic { border-radius: 50%; }
+  .lp.s-fresh .lp-hero h1 { font-weight: 700; }
+  /* loading */
+  .lp-hero.loading { background: #f4f1ea; min-height: 300px; }
+  .gen-step { padding: 6px 0; color: var(--ink-3); font-size: 14px; display: flex; gap: 8px; align-items: center; }
+  .gen-step.done { color: var(--ok); }
+  .gen-step.now { color: var(--ink); font-weight: 600; }
+  .mini-spin { width: 14px; height: 14px; border: 2px solid #d8d2c6; border-top-color: var(--brand); border-radius: 50%; animation: spin .7s linear infinite; display: inline-block; }
+  .skel-img { height: 240px; border-radius: 20px; background: linear-gradient(90deg, #ebe6dc, #f6f3ed, #ebe6dc); background-size: 200% 100%; animation: sh 1.1s infinite; }
+  .skel-l { height: 14px; border-radius: 7px; margin: 10px 0; background: linear-gradient(90deg, #ebe6dc, #f6f3ed, #ebe6dc); background-size: 200% 100%; animation: sh 1.1s infinite; }
+  @media (max-width: 1000px) { .lp-hero { grid-template-columns: 1fr; padding: 28px; } .lp-hero h1 { font-size: 32px; } .aud { grid-template-columns: 1fr; } }
+  @media (max-width: 600px) { .builds { grid-template-columns: 1fr; } }
+  @media (max-width: 1000px) {
+    .land { grid-template-columns: 1fr; }
+    .buy { position: static; }
+    .stats { grid-template-columns: 1fr 1fr; }
+  }
+  @media (max-width: 860px) {
+    .app { grid-template-columns: 1fr; }
+    .sidebar { display: none; }
+    .grid2, .incl, .checkout, .checks { grid-template-columns: 1fr; }
+    .hero .tech, .topbar .links { display: none; }
+    .table-scroll { overflow-x: auto; }
+  }
+</style>
+</head>
+<body>
+
+<div class="proto-bar">
+  <span class="tag">Prototype · Packages &amp; payments</span>
+  <div class="steps" id="steps"></div>
+  <div class="spacer"></div>
+  <button class="reset" onclick="resetAll()">Reset demo</button>
+</div>
+
+<div class="app" id="app">
+  <aside class="sidebar" id="sidebar"></aside>
+  <div>
+    <div class="topbar" id="topbar"></div>
+    <main id="main"></main>
+  </div>
+</div>
+
+<div class="overlay" id="overlay"><div id="modal"></div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+/* ============================== Helpers ============================== */
+const pad2 = n => String(n).padStart(2, "0");
+const todayD = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d; };
+const isoOf = d => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+const isoIn = n => { const d = todayD(); d.setDate(d.getDate() + n); return isoOf(d); };
+const todayISO = () => isoOf(todayD());
+const fmtDate = iso => iso ? new Date(iso + "T00:00").toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) : "—";
+const fmtDT = ts => new Date(ts).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+const daysTo = iso => Math.round((new Date(iso + "T00:00") - todayD()) / 86400000);
+const inr = n => "₹" + Number(n).toLocaleString("en-IN");
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const pct = p => p.actualPrice > p.offerPrice ? Math.round((1 - p.offerPrice / p.actualPrice) * 100) : 0;
+const UNIT = { d: ["day", 1], m: ["month", 30], y: ["year", 365] };
+const parseDur = d => { if (!d || d === "lifetime") return null; const m = String(d).match(/^(\d+)([dmy]?)$/); return m ? { n: Number(m[1]), u: m[2] || "m" } : null; };
+const durShort = d => { const x = parseDur(d); return x ? `${x.n} ${UNIT[x.u][0]}${x.n === 1 ? "" : "s"}` : "Lifetime"; };
+const durLabel = d => parseDur(d) ? durShort(d) + " access" : "Lifetime access";
+const durMs = d => { const x = parseDur(d); return x ? x.n * UNIT[x.u][1] * 86400000 : null; };
+const rid = () => Math.random().toString(36).slice(2, 8);
+const SITE = "https://your-lms-domain";
+const slug = name => name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+const pageUrl = p => `${SITE}/packages/${slug(p.name)}`;
+
+/* ============================== Data ============================== */
+const COURSES = ["React", "Node.js", "FastAPI", "Python", "SQL", "Power BI", "Tableau", "Agile"];
+const FEATURES = ["Course access", "Recorded videos", "Study materials (PDFs, notes)", "Live sessions", "Projects & assignments", "Upload support", "Doubt support", "1-on-1 mentorship", "Certificate"];
+const EMOJI = ["📘", "👑", "💎", "🚀", "🎯", "🧠", "🪔"];
+
+function seed() {
+  return {
+    role: "admin", view: "admin-packages", selected: 2, payMethod: "UPI", lastOrder: null, user: null,
+    pkgFilter: "all",
+    packages: [
+      { id: 1, name: "Basic Pack", emoji: "📘", tier: "basic", trialDays: 2, offerPrice: 499, actualPrice: 4999, duration: "6m",
+        publishFrom: isoIn(-10), publishTo: isoIn(90), popular: false,
+        desc: "Start with the fundamentals.", features: ["Course access", "Recorded videos", "Study materials (PDFs, notes)"],
+        courses: ["Python", "SQL", "React", "Agile", "Power BI"],
+        ai: null },
+      { id: 2, name: "Full Stack Pack", emoji: "👑", tier: "pro", trialDays: 2, offerPrice: 1999, actualPrice: 15000, duration: "lifetime",
+        publishFrom: isoIn(-10), publishTo: isoIn(50), popular: true,
+        desc: "Complete course bundle with projects and live sessions.",
+        features: ["Course access", "Recorded videos", "Study materials (PDFs, notes)", "Live sessions", "Projects & assignments", "Doubt support", "Certificate"],
+        courses: ["React", "Node.js", "FastAPI", "Python", "SQL"],
+       
+        ai: { headline: "Full Stack Development Pack", tagline: "Learn. Build. Grow.",
+              blurb: "Get complete access to all courses, project files, study materials and live sessions — everything you need to go from your first line of code to a deployed app." } },
+      { id: 3, name: "Premium Pack", emoji: "💎", tier: "premium", trialDays: 0, offerPrice: 3499, actualPrice: 25000, duration: "1y",
+        publishFrom: isoIn(-5), publishTo: isoIn(180), popular: false,
+        desc: "Everything in Full Stack, plus 1-on-1 mentoring.",
+        features: ["Course access", "Recorded videos", "Study materials (PDFs, notes)", "Live sessions", "Projects & assignments", "1-on-1 mentorship", "Certificate"],
+        courses: COURSES.slice(), ai: null },
+      { id: 4, name: "Weekend Bootcamp", emoji: "🚀", tier: "basic", trialDays: 0, offerPrice: 999, actualPrice: 6000, duration: "45d",
+        publishFrom: isoIn(9), publishTo: isoIn(40), popular: false,
+        desc: "Four weekends, one portfolio project.", features: ["Course access", "Live sessions", "Projects & assignments"],
+        courses: ["React", "Node.js"], ai: null },
+      { id: 5, name: "Diwali Offer Pack", emoji: "🪔", tier: "pro", trialDays: 0, offerPrice: 1499, actualPrice: 15000, duration: "lifetime",
+        publishFrom: isoIn(-60), publishTo: isoIn(-20), popular: false,
+        desc: "Festive bundle.", features: ["Course access", "Study materials (PDFs, notes)"],
+        courses: ["Python", "SQL", "Power BI", "Tableau"], ai: null },
+    ],
+    orders: [
+      { id: "order_Pq81Lm", name: "Riya Sharma", email: "riya.sharma@example.com", phone: "+91 98200 11111", pkg: 2, amount: 1999, method: "UPI", status: "paid", at: Date.now() - 86400000 * 2, emailSent: true, reminderAt: null },
+      { id: "order_Pq7zX2", name: "Arjun Mehta", email: "arjun.m@example.com", phone: "+91 98200 22222", pkg: 1, amount: 499, method: "Cards", status: "failed", at: Date.now() - 86400000 * 1, emailSent: false, reminderAt: null },
+      { id: "order_Pq6aT9", name: "Sneha Iyer", email: "sneha.iyer@example.com", phone: "+91 98200 33333", pkg: 3, amount: 3499, method: "Net Banking", status: "failed", at: Date.now() - 86400000 * 3, emailSent: false, reminderAt: Date.now() - 86400000 * 2.5 },
+    ],
+    purchases: [],
+    trials: [
+      { id: "trial_K2m9", name: "Karan Verma", email: "karan.v@example.com", phone: "+91 98200 44444", pkg: 2, at: Date.now() - 86400000 * 1, expires: Date.now() + 86400000 * 1, converted: false, nudgedAt: null },
+      { id: "trial_H7d1", name: "Neha Gupta", email: "neha.g@example.com", phone: "+91 98200 66666", pkg: 1, at: Date.now() - 86400000 * 4, expires: Date.now() - 86400000 * 2, converted: false, nudgedAt: null },
+      { id: "trial_Z3x8", name: "Riya Sharma", email: "riya.sharma@example.com", phone: "+91 98200 11111", pkg: 2, at: Date.now() - 86400000 * 4, expires: Date.now() - 86400000 * 2, converted: true, nudgedAt: null },
+    ],
+  };
+}
+const KEY = "lms-pkg-proto-v5";
+let S = load() || seed();
+S.trials = S.trials || [];
+S.wa = S.wa || { link: "https://chat.whatsapp.com/EduTransformLearners", savedAt: Date.now() - 86400000 * 5 };
+S.rzp = S.rzp || { mode: "test", keyId: "rzp_test_5Hq2••••8F2k", connected: true, webhook: true, savedAt: Date.now() - 86400000 * 5 };
+function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
+function load() { try { return JSON.parse(localStorage.getItem(KEY)); } catch (e) { return null; } }
+function resetAll() { S = seed(); S.wa = { link: "https://chat.whatsapp.com/EduTransformLearners", savedAt: Date.now() - 86400000 * 5 }; S.rzp = { mode: "test", keyId: "rzp_test_5Hq2••••8F2k", connected: true, webhook: true, savedAt: Date.now() - 86400000 * 5 }; save(); closeModal(); go("admin-packages"); toast("Demo reset"); }
+
+const pkgById = id => S.packages.find(p => p.id === id);
+function status(p) {
+  const t = todayISO();
+  if (t < p.publishFrom) return "scheduled";
+  if (t > p.publishTo) return "ended";
+  return "live";
+}
+const STATUS_PILL = { live: '<span class="pill ok">● Live</span>', scheduled: '<span class="pill warn">◷ Scheduled</span>', ended: '<span class="pill off">Ended</span>' };
+const livePackages = () => S.packages.filter(p => status(p) === "live");
+
+/* ============================== Navigation ============================== */
+const STEPS = [
+  { n: 1, label: "Admin manages packages", view: "admin-packages", role: "admin" },
+  { n: 2, label: "Student picks a package", view: "pricing", role: "student" },
+  { n: 3, label: "Landing + sign up", view: "landing", role: "student" },
+  { n: 4, label: "Razorpay payment", view: "checkout", role: "student" },
+  { n: 5, label: "Success + email", view: "success", role: "student" },
+  { n: 6, label: "WhatsApp group", view: "whatsapp", role: "student" },
+  { n: 7, label: "Failed → WhatsApp reminder", view: "admin-payments", role: "admin", alt: true },
+];
+
+function ensureDemoUser() { if (!S.user) S.user = { name: "Priya Shah", email: "priya.shah@example.com", phone: "+91 98200 44444" }; }
+
+function go(view, opts = {}) {
+  if (opts.pkg) S.selected = opts.pkg;
+  const step = STEPS.find(s => s.view === view);
+  if (step) S.role = step.role;
+  if (opts.role) S.role = opts.role;
+  if (!pkgById(S.selected)) S.selected = (livePackages().find(p => p.popular) || livePackages()[0] || S.packages[0])?.id;
+  if (["success", "whatsapp"].includes(view) && !S.lastOrder) { ensureDemoUser(); completeOrder(S.selected, "UPI"); }
+  if (view === "checkout") {
+    ensureDemoUser(); S.view = "landing"; save(); render(); openCheckout(); return;
+  }
+  S.view = view; save(); closeModal(); render(); window.scrollTo(0, 0);
+}
+
+function renderSteps(activeIdx) {
+  const cur = activeIdx ?? STEPS.findIndex(s => s.view === S.view);
+  document.getElementById("steps").innerHTML = STEPS.map((s, i) => {
+    const active = i === cur, done = !s.alt && cur > i && !STEPS[cur]?.alt;
+    return `<button class="step ${active ? "active" : ""} ${done ? "done" : ""} ${s.alt && !active ? "alt" : ""}" onclick="go('${s.view}')"><b>${done ? "✓" : s.n}</b>${s.label}</button>`;
+  }).join("");
+}
+
+function renderShell() {
+  const app = document.getElementById("app");
+  const isAdmin = S.role === "admin";
+  const publicView = !isAdmin && ["pricing", "landing"].includes(S.view);
+  app.classList.toggle("public", publicView);
+  const failedOpen = S.orders.filter(o => o.status === "failed" && !o.reminderAt).length;
+  const logo = `<div class="logo"><i class="grad">🎓</i>Edu Transform</div>`;
+  const adminNav = [["Dashboard", "", "🏠"], ["Courses", "", "📚"], ["Packages", "admin-packages", "📦", "new"], ["Payments", "admin-payments", "💳", failedOpen ? "count" : "new"], ["Students", "", "👥"], ["Batches", "", "🗂️"], ["Exams", "", "📝"], ["Reports", "", "📊"], ["Settings", "admin-settings", "⚙️"]];
+  const studentNav = [["Dashboard", "student-dashboard", "🏠"], ["My Courses", "", "📚"], ["Packages", "pricing", "📦", "new"], ["Upcoming Exams", "", "📝"], ["Results", "", "🏆"], ["AI Assistant", "", "✨"]];
+  const nav = isAdmin ? adminNav : studentNav;
+  document.getElementById("sidebar").innerHTML = logo + `<nav class="nav"><div class="sec">${isAdmin ? "Admin" : "Student"}</div>` +
+    nav.map(([t, v, ic, badge]) => `<a class="${S.view === v ? "on" : ""}" onclick="${v ? `go('${v}')` : `toast('Existing LMS page — not part of this prototype')`}">${ic} ${t}${badge === "new" ? '<span class="new">NEW</span>' : badge === "count" ? `<span class="count">${failedOpen}</span>` : ""}</a>`).join("") +
+    `</nav><div style="margin-top:24px" class="note">Switch view:<br><a class="lnk" onclick="go('${isAdmin ? "pricing" : "admin-packages"}', {role:'${isAdmin ? "student" : "admin"}'})">${isAdmin ? "→ See it as a student" : "→ Back to admin"}</a></div>`;
+
+  const who = isAdmin ? ["AD", "Admin"] : S.user ? [S.user.name.split(" ").map(w => w[0]).join("").slice(0, 2).toUpperCase(), S.user.name] : null;
+  const links = publicView ? `<div class="links"><a>Courses</a><a class="${S.view === "pricing" ? "on" : ""}" onclick="go('pricing')">Packages</a><a>About</a></div>` : "";
+  document.getElementById("topbar").innerHTML =
+    (publicView ? logo.replace('class="logo"', 'class="logo" style="padding:0"') : `<div><div class="tiny">Good morning 👋</div><b>${isAdmin ? "Admin workspace" : "Welcome back, " + esc(S.user?.name.split(" ")[0] || "")}</b></div>`) +
+    links + `<div class="grow"></div>` +
+    (who ? `<div class="chip"><span class="avatar grad">${esc(who[0])}</span>${esc(who[1])}</div>${isAdmin ? "" : `<button class="btn ghost sm" onclick="logOut()">Log out</button>`}` : `<button class="btn ghost sm" onclick="logIn()">Log in</button>`);
+}
+
+const VIEWS = {
+  "admin-packages": viewAdminPackages, "admin-payments": viewAdminPayments, "admin-settings": viewAdminSettings, "pricing": viewPricing,
+  "landing": viewLanding, "success": viewSuccess, "whatsapp": viewWhatsApp, "student-dashboard": viewStudentDashboard, "trial-started": viewTrialStarted,
+};
+function render() {
+  renderSteps(); renderShell();
+  const appEl = document.getElementById("app"); appEl.classList.toggle("fullbleed", S.view === "landing");
+  document.getElementById("main").innerHTML = (VIEWS[S.view] || viewAdminPackages)();
+  const lpEl = S.view === "landing" ? document.querySelector(".lp") : null, themed = !!(lpEl && lpEl.getAttribute("style"));
+  appEl.setAttribute("style", themed ? lpEl.getAttribute("style") : ""); appEl.classList.toggle("lp-themed", themed); appEl.classList.toggle("lp-dark", themed && lpEl.classList.contains("dark"));
+  if (S.view === "landing") bindSignup();
+}
+
+/* ============================== Modal ============================== */
+function openModal(html) { document.getElementById("modal").innerHTML = html; document.getElementById("overlay").classList.add("show"); }
+function closeModal() { document.getElementById("overlay").classList.remove("show"); document.getElementById("modal").innerHTML = ""; }
+const dialog = (title, body, foot, wide) => `<div class="dialog ${wide ? "wide" : ""}"><div class="hd"><h2 style="margin:0">${title}</h2><button class="x" onclick="closeModal()">×</button></div><div class="bd">${body}</div>${foot ? `<div class="ft">${foot}</div>` : ""}</div>`;
+
+/* ============================== 1. Admin: packages ============================== */
+function viewAdminPackages() {
+  const counts = { all: S.packages.length, live: 0, scheduled: 0, ended: 0 };
+  S.packages.forEach(p => counts[status(p)]++);
+  const list = S.packages.filter(p => S.pkgFilter === "all" || status(p) === S.pkgFilter);
+  return `
+  <div class="row between wrap" style="margin-bottom:18px">
+    <div><h1>Packages</h1><div class="muted">Bundle courses into plans. A package shows on the pricing page only between its publish dates.</div></div>
+    <div class="row"><button class="btn ghost sm" onclick="go('pricing',{role:'student'})">Preview pricing page ↗</button><button class="btn" onclick="openPackageForm()">＋ Add package</button></div>
+  </div>
+  <div class="card pad">
+    <div class="row between wrap" style="margin-bottom:8px">
+      <div class="filters">${["all", "live", "scheduled", "ended"].map(k => `<button class="${S.pkgFilter === k ? "on" : ""}" onclick="S.pkgFilter='${k}';save();render()">${k[0].toUpperCase() + k.slice(1)} (${counts[k]})</button>`).join("")}</div>
+      <span class="tiny">Today: ${fmtDate(todayISO())}</span>
+    </div>
+    <div class="table-scroll"><table>
+      <thead><tr><th>Package</th><th>Price</th><th>Publish window</th><th>Status</th><th>Share link</th><th>Sales</th><th style="text-align:right">Actions</th></tr></thead>
+      <tbody>
+      ${list.length ? list.map(p => {
+        const st = status(p), sales = S.orders.filter(o => o.pkg === p.id && o.status === "paid").length;
+        const hint = st === "live" ? `ends in ${daysTo(p.publishTo)} days` : st === "scheduled" ? `starts in ${daysTo(p.publishFrom)} days` : `ended ${-daysTo(p.publishTo)} days ago`;
+        return `<tr>
+          <td><div class="row"><div class="pkg-ico">${p.emoji}</div><div><b>${esc(p.name)}</b> ${tierBadge(p.tier)}${p.popular ? ' <span class="pill ok">Popular</span>' : ""}<div class="tiny">${p.courses.length} courses · ${durLabel(p.duration)}${p.trialDays ? ` · 🎁 ${p.trialDays}-day trial` : ""}</div></div></div></td>
+          <td class="price-cell"><b>${inr(p.offerPrice)}</b><s>${inr(p.actualPrice)}</s><div class="tiny">${pct(p)}% off</div></td>
+          <td>${fmtDate(p.publishFrom)} → ${fmtDate(p.publishTo)}<div class="tiny">${hint}</div></td>
+          <td>${STATUS_PILL[st]}</td>
+          <td><span class="linkcut tiny" title="${esc(pageUrl(p))}">/packages/${esc(slug(p.name))}</span><br><a class="lnk tiny" onclick="copyLink(${p.id})">Copy link</a></td>
+          <td>${sales}</td>
+          <td style="text-align:right;white-space:nowrap">
+            <button class="btn ghost sm" onclick="go('landing',{pkg:${p.id},role:'student'})" title="Open landing page">View</button>
+            <button class="btn ghost sm" onclick="openPackageForm(${p.id})">Edit</button>
+            <button class="btn dghost sm" onclick="confirmDelete(${p.id})">Delete</button>
+          </td></tr>`;
+      }).join("") : `<tr><td colspan="7" class="empty">No ${S.pkgFilter} packages. <a class="lnk" onclick="openPackageForm()">Add one</a></td></tr>`}
+      </tbody></table></div>
+  </div>`;
+}
+
+function openPackageForm(id) {
+  const p = id ? pkgById(id) : null;
+  const v = p || { name: "", tier: "basic", trialDays: 0, offerPrice: "", actualPrice: "", duration: "lifetime", publishFrom: todayISO(), publishTo: isoIn(30), desc: "", features: ["Course access", "Recorded videos"], courses: [], popular: false };
+  const dx = parseDur(v.duration) || { n: 6, u: "m" };
+  const body = `
+  <form id="pkgForm" autocomplete="off" novalidate>
+    <div class="grid2">
+      <div class="field"><label class="f">Package name *</label><input class="in" name="name" value="${esc(v.name)}" placeholder="e.g. Full Stack Development Pack"></div>
+      <div class="field"><label class="f">Package class *</label><div class="tierpick">${Object.entries(TIERS).map(([k, t]) => `<label><input type="radio" name="tier" value="${k}" ${v.tier === k ? "checked" : ""}><span class="tier ${k}">${t.ic} ${t.label}</span></label>`).join("")}</div></div>
+      <div class="field"><label class="f">Course access duration *</label>
+        <div class="row" style="gap:6px"><select class="in" name="durType" style="width:120px" onchange="document.getElementById('durCustom').style.display=this.value==='limited'?'flex':'none'">
+          <option value="lifetime" ${v.duration === "lifetime" ? "selected" : ""}>Lifetime</option><option value="limited" ${v.duration !== "lifetime" ? "selected" : ""}>Limited</option></select>
+          <span id="durCustom" class="row" style="gap:6px;flex:1;display:${v.duration === "lifetime" ? "none" : "flex"}"><input class="in" name="durN" type="number" min="1" value="${dx.n}" style="width:76px"><select class="in" name="durU">${Object.entries(UNIT).map(([k, [t]]) => `<option value="${k}" ${dx.u === k ? "selected" : ""}>${t}s</option>`).join("")}</select></span></div>
+        <div class="tiny">Counted from the day the student pays.</div></div>
+      <div class="field"><label class="f">Free trial <span class="tiny">demo access, no payment</span></label><select class="in" name="trialDays">${[[0, "No free trial"], [1, "1 day"], [2, "2 days"], [3, "3 days"], [7, "7 days"]].map(([k, t]) => `<option value="${k}" ${Number(v.trialDays || 0) === k ? "selected" : ""}>${t}</option>`).join("")}</select></div>
+      <div class="field"><label class="f">Offer price (₹) * <span class="tiny">what students pay</span></label><input class="in" name="offerPrice" type="number" min="1" value="${esc(v.offerPrice)}" placeholder="1999"></div>
+      <div class="field"><label class="f">Actual price (₹) * <span class="tiny">shown crossed out</span></label><input class="in" name="actualPrice" type="number" min="1" value="${esc(v.actualPrice)}" placeholder="15000"></div>
+      <div class="field"><label class="f">Publish from *</label><input class="in" name="publishFrom" type="date" value="${esc(v.publishFrom)}"></div>
+      <div class="field"><label class="f">Publish until *</label><input class="in" name="publishTo" type="date" value="${esc(v.publishTo)}"></div>
+    </div>
+    <div class="field"><label class="f">Short description</label><input class="in" name="desc" value="${esc(v.desc)}" placeholder="Complete course bundle with projects…"></div>
+    <div class="field"><label class="f">Courses unlocked on purchase *</label><div class="checks">${COURSES.map(c => `<label><input type="checkbox" name="courses" value="${c}" ${v.courses.includes(c) ? "checked" : ""}>${c}</label>`).join("")}</div></div>
+    <div class="field"><label class="f">Included features</label><div class="checks">${FEATURES.map(f => `<label><input type="checkbox" name="features" value="${esc(f)}" ${v.features.includes(f) ? "checked" : ""}>${esc(f)}</label>`).join("")}</div></div>
+    <div class="checks" style="grid-template-columns:1fr"><label><input type="checkbox" name="popular" ${v.popular ? "checked" : ""}> Mark as “Most popular”</label></div>
+  </form>`;
+  openModal(dialog(p ? `Edit “${esc(p.name)}”` : "Add package", body,
+    `<span id="formErr" class="ferr" style="margin:auto auto auto 0"></span><button class="btn ghost" onclick="closeModal()">Cancel</button><button class="btn" onclick="submitPackage(${p ? p.id : "null"})">${p ? "Save changes" : "Create package"}</button>`, true));
+}
+
+function submitPackage(id) {
+  const f = document.getElementById("pkgForm"), d = new FormData(f), err = document.getElementById("formErr");
+  f.querySelectorAll(".in").forEach(i => i.classList.remove("err"));
+  f.querySelectorAll(".ferr.inline").forEach(m => m.remove());
+  err.textContent = "";
+  const fail = (name, msg) => {
+    const el = f.querySelector(`[name="${name}"]`);
+    if (!el) { err.textContent = msg; return; }
+    el.classList.add("err"); el.focus();
+    const m = document.createElement("div"); m.className = "ferr inline"; m.textContent = msg;
+    el.insertAdjacentElement("afterend", m);
+  };
+  const data = {
+    name: d.get("name").trim(), offerPrice: Number(d.get("offerPrice")), actualPrice: Number(d.get("actualPrice")),
+    tier: d.get("tier"), trialDays: Number(d.get("trialDays") || 0),
+    duration: d.get("durType") === "lifetime" ? "lifetime" : (Number(d.get("durN")) || 0) + d.get("durU"),
+    publishFrom: d.get("publishFrom"), publishTo: d.get("publishTo"),
+    desc: d.get("desc").trim(), courses: d.getAll("courses"),
+    features: d.getAll("features"), popular: !!d.get("popular"),
+  };
+  if (!data.name) return fail("name", "Give the package a name.");
+  if (S.packages.some(p => p.id !== id && p.name.toLowerCase() === data.name.toLowerCase())) return fail("name", "A package with this name already exists.");
+  if (!data.tier) { err.textContent = "Pick a package class: Basic, Pro or Premium."; return; }
+  if (data.duration !== "lifetime" && !(parseInt(data.duration) > 0)) return fail("durN", "Enter how long access lasts (at least 1).");
+  if (!(data.offerPrice > 0)) return fail("offerPrice", "Offer price must be more than ₹0.");
+  if (!(data.actualPrice > data.offerPrice)) return fail("actualPrice", "Actual price must be higher than the offer price (e.g. ₹15,000 vs ₹1,999).");
+  if (!data.publishFrom) return fail("publishFrom", "Pick the date the package goes live.");
+  if (!data.publishTo) return fail("publishTo", "Pick the date the package stops being sold.");
+  if (data.publishTo < data.publishFrom) return fail("publishTo", "“Publish until” can't be before “Publish from”.");
+  if (!data.courses.length) { err.textContent = "Pick at least one course to unlock."; return; }
+  if (data.popular) S.packages.forEach(p => p.popular = false);
+  if (id) {
+    const p = pkgById(id);
+    const copyStale = ["name", "desc", "tier"].some(k => p[k] !== data[k]) || p.courses.join() !== data.courses.join() || p.features.join() !== data.features.join();
+    Object.assign(p, data); if (copyStale) p.ai = null;
+    toast(`“${data.name}” saved${copyStale ? " — landing page will be rewritten" : ""}`);
+  } else {
+    const nid = Math.max(0, ...S.packages.map(p => p.id)) + 1;
+    S.packages.push({ id: nid, emoji: EMOJI[nid % EMOJI.length], ai: null, ...data });
+    const st = status(S.packages[S.packages.length - 1]);
+    toast(`“${data.name}” created · ${st === "live" ? "live now" : st === "scheduled" ? "goes live " + fmtDate(data.publishFrom) : "publish window already over"}`);
+  }
+  save(); closeModal(); render();
+}
+
+function confirmDelete(id) {
+  const p = pkgById(id), sold = S.orders.filter(o => o.pkg === id && o.status === "paid").length;
+  openModal(dialog("Delete package?", `
+    <p style="margin-top:0">Delete <b>${esc(p.name)}</b>? It disappears from the pricing page right away and its payment link stops being shown.</p>
+    ${sold ? `<div class="note">${sold} student${sold > 1 ? "s have" : " has"} already bought this package. They keep their access.</div>` : ""}
+    <p class="tiny">This can't be undone.</p>`,
+    `<button class="btn ghost" onclick="closeModal()">Cancel</button><button class="btn danger" onclick="deletePackage(${id})">Delete package</button>`));
+}
+function deletePackage(id) {
+  const p = pkgById(id);
+  S.packages = S.packages.filter(x => x.id !== id);
+  if (S.selected === id) S.selected = null;
+  save(); closeModal(); render(); toast(`“${p.name}” deleted`);
+}
+
+/* ============================== 7. Admin: payments + WhatsApp reminder ============================== */
+function viewAdminPayments() {
+  const paid = S.orders.filter(o => o.status === "paid"), failed = S.orders.filter(o => o.status === "failed");
+  const pending = failed.filter(o => !o.reminderAt).length;
+  return `
+  <h1>Payments</h1><div class="muted" style="margin-bottom:18px">Every Razorpay order. Failed payments can be followed up on WhatsApp.</div>
+  <div class="stats">
+    <div class="card stat"><div class="tiny">Revenue</div><div class="v">${inr(paid.reduce((a, o) => a + o.amount, 0))}</div></div>
+    <div class="card stat"><div class="tiny">Paid orders</div><div class="v">${paid.length}</div></div>
+    <div class="card stat"><div class="tiny">Failed payments</div><div class="v">${failed.length}</div></div>
+    <div class="card stat"><div class="tiny">Need a reminder</div><div class="v" style="color:${pending ? "var(--bad)" : "inherit"}">${pending}</div></div>
+  </div>
+  <div class="card pad"><div class="table-scroll"><table>
+    <thead><tr><th>Order</th><th>Student</th><th>Package</th><th>Amount</th><th>Status</th><th>Confirmation email</th><th>Follow-up</th></tr></thead>
+    <tbody>${S.orders.slice().sort((a, b) => b.at - a.at).map(o => `<tr>
+      <td><code>${o.id}</code><div class="tiny">${fmtDT(o.at)} · ${o.method}</div></td>
+      <td><b>${esc(o.name)}</b><div class="tiny">${esc(o.email)}<br>${esc(o.phone)}</div></td>
+      <td>${esc(pkgById(o.pkg)?.name || "(deleted package)")}</td>
+      <td>${inr(o.amount)}</td>
+      <td><span class="pill ${o.status === "paid" ? "ok" : "bad"}">${o.status === "paid" ? "Paid" : "Failed"}</span></td>
+      <td>${o.status === "paid" ? (o.emailSent ? `<span class="pill ok">Sent ✓</span> <a class="lnk tiny" onclick="showEmail('${o.id}')">View</a>` : '<span class="pill warn">Queued</span>') : '<span class="tiny">—</span>'}</td>
+      <td>${o.status === "failed"
+        ? (o.reminderAt ? `<span class="pill ok">Reminded ${fmtDT(o.reminderAt)}</span><br><a class="lnk tiny" onclick="openReminder('${o.id}')">Send again</a>`
+                        : `<button class="btn wa sm" onclick="openReminder('${o.id}')">💬 WhatsApp reminder</button>`)
+        : '<span class="tiny">—</span>'}</td></tr>`).join("")}</tbody>
+  </table></div></div>
+  <div class="card pad" style="margin-top:16px">
+    <div class="row between wrap"><h2 style="margin:0">🎁 Free trials</h2><span class="tiny">Students trying a package before paying</span></div>
+    <div class="table-scroll"><table style="margin-top:10px"><thead><tr><th>Student</th><th>Package</th><th>Trial</th><th>Status</th><th>Follow-up</th></tr></thead><tbody>
+    ${S.trials.length ? S.trials.slice().sort((a, b) => b.at - a.at).map(t => { const st = t.converted ? "converted" : t.expires > Date.now() ? "active" : "expired"; return `<tr>
+      <td><b>${esc(t.name)}</b><div class="tiny">${esc(t.email)}<br>${esc(t.phone)}</div></td>
+      <td>${esc(pkgById(t.pkg)?.name || "(deleted package)")}</td>
+      <td class="tiny">${fmtDT(t.at)} →<br>${fmtDT(t.expires)}</td>
+      <td>${st === "converted" ? '<span class="pill ok">Paid ✓</span>' : st === "active" ? '<span class="pill ai">Active</span>' : '<span class="pill warn">Expired</span>'}</td>
+      <td>${st === "converted" ? '<span class="tiny">—</span>' : t.nudgedAt ? `<span class="pill ok">Nudged ${fmtDT(t.nudgedAt)}</span>` : `<button class="btn wa sm" onclick="nudgeTrial('${t.id}')">💬 Upgrade nudge</button>`}</td></tr>`; }).join("") : '<tr><td colspan="5" class="empty">No trials yet.</td></tr>'}
+    </tbody></table></div></div>
+  <div class="note" style="margin-top:14px">“WhatsApp reminder” opens WhatsApp with the student's number and a ready-to-send message (click-to-chat). The admin presses Send. Fully automatic messages would need the paid WhatsApp Business API.</div>`;
+}
+
+function reminderText(o) {
+  const p = pkgById(o.pkg);
+  return `Hi ${o.name.split(" ")[0]}, this is Edu Transform 👋\n\nYour payment of ${inr(o.amount)} for the ${p ? p.name : "package"} didn't go through, so the package isn't active yet.\n\nYou can complete it here (log in and tap “Proceed to pay”):\n${p ? pageUrl(p) : SITE}\n\nReply to this message if you need any help.`;
+}
+function openReminder(orderId) {
+  const o = S.orders.find(x => x.id === orderId);
+  openModal(dialog("WhatsApp payment reminder", `
+    <div class="row between" style="margin-bottom:12px"><div><b>${esc(o.name)}</b> <span class="tiny">· ${esc(o.phone)}</span><div class="tiny">${esc(pkgById(o.pkg)?.name || "")} · ${inr(o.amount)} · failed ${fmtDT(o.at)}</div></div><span class="pill bad">Failed</span></div>
+    <label class="f">Message</label>
+    <textarea class="in" id="waMsg" rows="8" oninput="document.getElementById('waBubble').textContent=this.value">${esc(reminderText(o))}</textarea>
+    <div style="height:12px"></div>
+    <label class="f">Preview</label>
+    <div class="wa-preview"><div class="bubble" id="waBubble">${esc(reminderText(o))}</div></div>`,
+    `<button class="btn ghost" onclick="closeModal()">Cancel</button><button class="btn wa" onclick="sendReminder('${o.id}')">💬 Open WhatsApp</button>`));
+}
+function sendReminder(orderId) {
+  const o = S.orders.find(x => x.id === orderId);
+  const msg = document.getElementById("waMsg").value.trim();
+  if (!msg) { toast("Write a message first"); return; }
+  const url = `https://wa.me/${o.phone.replace(/\D/g, "")}?text=${encodeURIComponent(msg)}`;
+  o.reminderAt = Date.now(); save(); closeModal(); render();
+  toast(`Would open ${url.slice(0, 60)}…`);
+}
+
+function copyLink(id) {
+  const url = pageUrl(pkgById(id));
+  try { navigator.clipboard.writeText(url).catch(() => {}); } catch (e) {}
+  toast("Copied " + url);
+}
+
+/* ============================== Admin: settings (Razorpay, set up once) ============================== */
+function viewAdminSettings() {
+  const r = S.rzp;
+  const hook = `${SITE}/api/payments/razorpay/webhook`;
+  return `
+  <h1>Settings</h1><div class="muted" style="margin-bottom:18px">Set these once. Every package uses them — nothing to add per package.</div>
+  <div class="card pad" style="max-width:760px">
+    <div class="row between wrap">
+      <div class="row"><div class="pkg-ico" style="background:#e7efff">💳</div><div><h2 style="margin:0">Razorpay</h2><div class="tiny">Payments for all packages</div></div></div>
+      ${r.connected ? `<span class="pill ok">● Connected · ${r.mode === "live" ? "Live mode" : "Test mode"}</span>` : '<span class="pill bad">Not connected</span>'}
+    </div>
+    <div style="height:16px"></div>
+    <table>
+      <tr><td class="tiny" style="width:170px">Key ID</td><td><code>${esc(r.keyId || "—")}</code></td></tr>
+      <tr><td class="tiny">Key secret</td><td>Stored on the server only · never shown again</td></tr>
+      <tr><td class="tiny">Mode</td><td>${r.mode === "live" ? '<span class="pill ok">Live — real money</span>' : '<span class="pill warn">Test — no real money</span>'}</td></tr>
+      <tr><td class="tiny">Webhook URL</td><td><code>${esc(hook)}</code><div class="tiny">Add this in Razorpay → Settings → Webhooks, with events <b>payment.captured</b> and <b>payment.failed</b>.</div></td></tr>
+      <tr><td class="tiny">Webhook status</td><td>${r.webhook ? '<span class="pill ok">Receiving events ✓</span>' : '<span class="pill warn">Waiting for first event</span>'}</td></tr>
+      <tr><td class="tiny">Last updated</td><td>${fmtDT(r.savedAt)}</td></tr>
+    </table>
+    <div class="row" style="margin-top:16px"><button class="btn" onclick="openKeysForm()">${r.connected ? "Replace keys" : "Connect Razorpay"}</button></div>
+  </div>
+  <div class="card pad" style="max-width:760px;margin-top:16px">
+    <div class="row between wrap">
+      <div class="row"><div class="pkg-ico" style="background:#e8f7ee">💬</div><div><h2 style="margin:0">WhatsApp group</h2><div class="tiny">One learners' group for every package</div></div></div>
+      ${S.wa.link ? '<span class="pill ok">● Set</span>' : '<span class="pill warn">Not set</span>'}
+    </div>
+    <div style="height:16px"></div>
+    <table>
+      <tr><td class="tiny" style="width:170px">Invite link</td><td>${S.wa.link ? `<code>${esc(S.wa.link)}</code>` : "—"}</td></tr>
+      <tr><td class="tiny">Shown to</td><td>Students after a successful payment: on the success page, in the confirmation email and on their dashboard</td></tr>
+      <tr><td class="tiny">Last updated</td><td>${fmtDT(S.wa.savedAt)}</td></tr>
+    </table>
+    <div class="row" style="margin-top:16px"><button class="btn wa" onclick="openWaForm()">${S.wa.link ? "Change link" : "Add link"}</button></div>
+  </div>
+  <div class="note" style="margin-top:14px;max-width:760px">How a payment works now: student clicks <b>Proceed to pay</b> → our server creates a Razorpay order at the package's current offer price → Razorpay checkout opens on the same page → server verifies the payment (and the webhook confirms it) → access is given and the email is sent.</div>`;
+}
+function openKeysForm() {
+  const r = S.rzp;
+  openModal(dialog("Razorpay API keys", `
+    <form id="keysForm" autocomplete="off" novalidate>
+      <div class="field"><label class="f">Mode</label>
+        <div class="tabs" style="margin:0"><button type="button" class="${r.mode !== "live" ? "on" : ""}" onclick="this.form.mode.value='test';this.classList.add('on');this.nextElementSibling.classList.remove('on')">Test</button><button type="button" class="${r.mode === "live" ? "on" : ""}" onclick="this.form.mode.value='live';this.classList.add('on');this.previousElementSibling.classList.remove('on')">Live</button></div>
+        <input type="hidden" name="mode" value="${r.mode}"></div>
+      <div class="field"><label class="f">Key ID *</label><input class="in" name="keyId" placeholder="rzp_test_…"></div>
+      <div class="field"><label class="f">Key secret *</label><input class="in" name="secret" type="password" placeholder="Paste from Razorpay → Settings → API keys"></div>
+      <div class="tiny">Find both in your Razorpay dashboard → Account &amp; Settings → API keys. The secret is saved on the server and never shown in the browser again.</div>
+      <div id="keysErr" class="ferr" style="margin-top:10px"></div>
+    </form>`,
+    `<button class="btn ghost" onclick="closeModal()">Cancel</button><button class="btn" onclick="saveKeys()">Save &amp; test connection</button>`));
+}
+function openWaForm() {
+  openModal(dialog("WhatsApp group link", `
+    <div class="field"><label class="f">Group invite link *</label><input class="in" id="waLink" value="${esc(S.wa.link)}" placeholder="https://chat.whatsapp.com/…"><div id="waErr" class="ferr"></div></div>
+    <div class="tiny">In WhatsApp: open the group → Group info → Invite via link → Copy link. If you reset the link in WhatsApp, paste the new one here.</div>`,
+    `<button class="btn ghost" onclick="closeModal()">Cancel</button><button class="btn wa" onclick="saveWa()">Save</button>`));
+}
+function saveWa() {
+  const v = document.getElementById("waLink").value.trim();
+  if (!/^https:\/\/chat\.whatsapp\.com\/[A-Za-z0-9]{6,}$/.test(v)) { document.getElementById("waErr").textContent = "Paste a WhatsApp group invite link, e.g. https://chat.whatsapp.com/AbC123xyz"; return; }
+  S.wa = { link: v, savedAt: Date.now() }; save(); closeModal(); render(); toast("WhatsApp group link saved");
+}
+function saveKeys() {
+  const f = document.getElementById("keysForm"), mode = f.mode.value, keyId = f.keyId.value.trim(), secret = f.secret.value.trim();
+  const err = document.getElementById("keysErr");
+  if (!new RegExp(`^rzp_${mode}_[A-Za-z0-9]{8,}$`).test(keyId)) { err.textContent = `Key ID for ${mode} mode starts with rzp_${mode}_`; return; }
+  if (secret.length < 12) { err.textContent = "Paste the key secret too."; return; }
+  S.rzp = { mode, keyId: keyId.slice(0, 13) + "••••" + keyId.slice(-4), connected: true, webhook: S.rzp.webhook, savedAt: Date.now() };
+  save(); closeModal(); render(); toast(`Razorpay connected in ${mode} mode`);
+}
+
+/* ============================== 2. Pricing ============================== */
+function viewPricing() {
+  const live = livePackages();
+  return `
+  <div class="center" style="margin-top:10px"><h1 style="font-size:32px">Our Packages</h1><div class="muted">Choose the best plan for your learning journey</div></div>
+  <div class="plans">
+    ${live.length ? live.map(p => {
+      const left = daysTo(p.publishTo);
+      return `<div class="card plan ${p.popular ? "pop" : ""}">
+        ${p.popular ? '<span class="badge grad">Most popular</span>' : ""}
+        <div class="row between"><div class="emoji">${p.emoji}</div>${tierBadge(p.tier)}</div>
+        <div class="name">${esc(p.name)}</div>
+        <div class="price">${inr(p.offerPrice)}</div>
+        <div class="was"><s>${inr(p.actualPrice)}</s> · <b style="color:var(--ok)">${pct(p)}% off</b></div>
+        <div class="tiny">${durLabel(p.duration)}${p.trialDays ? ` · <b style="color:var(--brand)">🎁 ${p.trialDays}-day free trial</b>` : ""}</div>
+        <ul>
+          <li><span class="tick">✓</span>${p.courses.length === COURSES.length ? "All courses" : `Access to ${p.courses.length} courses`}</li>
+          ${p.features.filter(f => f !== "Course access").slice(0, 4).map(f => `<li><span class="tick">✓</span>${esc(f)}</li>`).join("")}
+        </ul>
+        <div class="ends">⏳ Offer ends ${fmtDate(p.publishTo)}${left <= 30 ? ` · ${left} day${left === 1 ? "" : "s"} left` : ""}</div>
+        <button class="btn ${p.popular ? "" : "ghost"} block" onclick="go('landing',{pkg:${p.id}})">Select plan</button>
+      </div>`;
+    }).join("") : `<div class="card empty">No packages are on sale right now.</div>`}
+  </div>
+  <div class="tiny center" style="margin-top:22px">Secure payments by Razorpay · UPI, cards, net banking, wallets</div>`;
+}
+
+/* ============================== 3. Landing + sign up ============================== */
+let generating = false, genStage = 0, authTab = "signup", draft = {};
+
+/* ---- "AI" page generator (stand-in for a Together AI call that returns structured JSON) ---- */
+const STYLES = {
+  tech:    { label: "Tech dark",         dark: true,  palettes: [["#0b1220", "#22d3ee", "#a78bfa"], ["#0f172a", "#34d399", "#60a5fa"]] },
+  bright:  { label: "Bright & friendly", dark: false, palettes: [["#fff4e8", "#f97316", "#facc15"], ["#fdf0f6", "#db2777", "#f59e0b"]] },
+  premium: { label: "Premium",           dark: true,  palettes: [["#141210", "#d4af37", "#f5e6b3"], ["#1c1917", "#e2b659", "#fde68a"]] },
+  fresh:   { label: "Clean & fresh",     dark: false, palettes: [["#ecfbf8", "#0e9f9a", "#1d6fb8"], ["#f1f6ff", "#2563eb", "#14b8a6"]] },
+};
+const COURSE_INFO = {
+  "React":    ["Build fast, interactive interfaces", "Portfolio website", "🖥️"],
+  "Node.js":  ["Write back-end APIs with Express", "REST API with login", "🔌"],
+  "FastAPI":  ["Ship Python APIs in minutes", "ML model served as an API", "⚡"],
+  "Python":   ["Programming basics and automation", "Automation scripts that save hours", "🐍"],
+  "SQL":      ["Query and shape real databases", "Sales database and reports", "🗄️"],
+  "Power BI": ["Turn raw data into dashboards", "Business KPI dashboard", "📊"],
+  "Tableau":  ["Tell stories with data", "Interactive data story", "📈"],
+  "Agile":    ["Plan and run sprints like a real team", "Sprint board for a live project", "🧭"],
+};
+function profileOf(p) {
+  const c = p.courses, n = arr => arr.filter(x => c.includes(x)).length;
+  if (c.length === COURSES.length) return { role: "all-round tech professional", field: "all" };
+  if (n(["React", "Node.js", "FastAPI"]) >= 2) return { role: "full stack developer", field: "web" };
+  if (n(["SQL", "Power BI", "Tableau"]) >= 2) return { role: "data analyst", field: "data" };
+  if (c.includes("Python")) return { role: "Python developer", field: "python" };
+  return { role: "job-ready professional", field: "general" };
+}
+function autoStyle(p) {
+  const f = profileOf(p).field;
+  if (p.tier === "premium" || p.offerPrice >= 3000 || p.features.includes("1-on-1 mentorship")) return "premium";
+  if (f === "web" || f === "python") return "tech";
+  if (f === "data") return "fresh";
+  return "bright";
+}
+const cap = s => s[0].toUpperCase() + s.slice(1);
+function buildPage(p, seed, styleOverride) {
+  const { role } = profileOf(p), auto = autoStyle(p), style = styleOverride || auto;
+  const first = p.courses[0], last = p.courses[p.courses.length - 1];
+  const headlines = [p.name, `Become a ${role} with the ${p.name}`, `${cap(role)}, from day one`, `Master ${first} to ${last} in one pack`];
+  const taglines = ["Learn. Build. Grow.", "From zero to job-ready.", "Skills that ship.", "Build it. Own it.", "Learn by doing, not watching."];
+  const all = p.courses.length === COURSES.length;
+  const blurbs = [
+    `Get ${all ? "complete access to every course" : `${p.courses.length} hand-picked courses`} — ${p.courses.slice(0, 3).join(", ")}${p.courses.length > 3 ? " and more" : ""}` +
+      `${p.features.includes("Live sessions") ? ", live sessions with instructors" : ""}${p.features.includes("Projects & assignments") ? " and real projects for your portfolio" : ""}.`,
+    `Everything you need to become a ${role}, in one place. ${p.desc || ""}`.trim(),
+    `Stop collecting tutorials. Follow one clear path through ${p.courses.join(", ")} and finish with work you can show.`,
+  ];
+  return {
+    seed, styleOverride: styleOverride || null, autoStyle: auto, style, palette: STYLES[style].palettes[seed % 2],
+    headline: headlines[seed % headlines.length], tagline: taglines[(seed + p.id) % taglines.length], blurb: blurbs[seed % blurbs.length], edited: false,
+  };
+}
+function regenerate(id, force) {
+  const p = pkgById(id); if (!p) return;
+  if (p.ai?.edited && !force) {
+    openModal(dialog("Regenerate this page?", `<p style="margin-top:0">You edited this page's text. Regenerating writes new text, and your edits will be lost.</p>`,
+      `<button class="btn ghost" onclick="closeModal()">Cancel</button><button class="btn" onclick="closeModal();regenerate(${id},true)">Regenerate</button>`));
+    return;
+  }
+  const prev = p.ai && p.ai.style ? p.ai : null;
+  generating = id; genStage = 0; if (S.view === "landing") render();
+  const tick = () => {
+    genStage++;
+    if (genStage < 3) { if (S.view === "landing") render(); setTimeout(tick, 550); return; }
+    p.ai = buildPage(p, prev ? prev.seed + 1 : 0, prev ? prev.styleOverride : null);
+    generating = false; save();
+    if (S.view === "landing") render();
+    toast(`Page ${prev ? "regenerated" : "generated"} · style: ${STYLES[p.ai.style].label}`);
+  };
+  setTimeout(tick, 550);
+}
+function setStyle(id, val) {
+  const p = pkgById(id); if (!p?.ai) return;
+  p.ai.styleOverride = val || null;
+  p.ai.style = val || p.ai.autoStyle;
+  p.ai.palette = STYLES[p.ai.style].palettes[p.ai.seed % 2];
+  save(); render(); toast(val ? `Style set to ${STYLES[val].label}` : `Back to AI's pick: ${STYLES[p.ai.autoStyle].label}`);
+}
+function openPageText(id) {
+  const a = pkgById(id).ai;
+  openModal(dialog("Edit page text", `
+    <div class="field"><label class="f">Headline</label><input class="in" id="ptH" value="${esc(a.headline)}" maxlength="80"></div>
+    <div class="field"><label class="f">Tagline</label><input class="in" id="ptT" value="${esc(a.tagline)}" maxlength="60"></div>
+    <div class="field"><label class="f">Intro paragraph</label><textarea class="in" id="ptB" rows="4" maxlength="320">${esc(a.blurb)}</textarea></div>
+    <div id="ptErr" class="ferr"></div>`,
+    `<button class="btn ghost" onclick="closeModal()">Cancel</button><button class="btn" onclick="savePageText(${id})">Save text</button>`));
+}
+function savePageText(id) {
+  const h = document.getElementById("ptH").value.trim(), t = document.getElementById("ptT").value.trim(), b = document.getElementById("ptB").value.trim();
+  if (!h || !b) { document.getElementById("ptErr").textContent = "Headline and intro can't be empty."; return; }
+  Object.assign(pkgById(id).ai, { headline: h, tagline: t, blurb: b, edited: true });
+  save(); closeModal(); render(); toast("Page text saved");
+}
+
+/* ---- Hero image (stand-in for an AI-generated image) ---- */
+function rng(seed) { let a = (seed * 9301 + 49297) % 233280; return () => (a = (a * 9301 + 49297) % 233280) / 233280; }
+function onColor(hex) {
+  const n = parseInt(hex.slice(1), 16), r = n >> 16 & 255, g = n >> 8 & 255, b = n & 255;
+  return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255 > 0.6 ? "#111827" : "#ffffff";
+}
+function heroArt(p, a) {
+  const [, ac, ac2] = a.palette, dark = STYLES[a.style].dark, r = rng(p.id * 31 + a.seed * 7 + 3);
+  const abbr = c => c.replace(/[^A-Za-z]/g, "").slice(0, 2).toUpperCase();
+  const card = dark ? "rgba(255,255,255,.08)" : "#ffffff";
+  let s = `<svg viewBox="0 0 420 320" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Illustration for ${esc(p.name)}">
+    <defs><linearGradient id="hg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${ac}"/><stop offset="1" stop-color="${ac2}"/></linearGradient></defs>`;
+  for (let i = 0; i < 3; i++) s += `<circle cx="${70 + r() * 280}" cy="${50 + r() * 220}" r="${55 + r() * 65}" fill="${i % 2 ? ac2 : ac}" opacity="${dark ? .16 : .22}"/>`;
+  if (a.style === "tech") {
+    s += `<rect x="88" y="68" width="244" height="178" rx="16" fill="#0a0f1c" stroke="${ac}" stroke-opacity=".55"/>
+      <circle cx="108" cy="88" r="5" fill="#f87171"/><circle cx="124" cy="88" r="5" fill="#fbbf24"/><circle cx="140" cy="88" r="5" fill="#34d399"/>`;
+    for (let i = 0; i < 7; i++) s += `<rect x="${108 + (i % 3) * 14}" y="${108 + i * 18}" width="${50 + r() * 140}" height="8" rx="4" fill="${i % 3 ? ac : ac2}" opacity=".85"/>`;
+    s += `<text x="300" y="232" text-anchor="end" font-family="Consolas, monospace" font-size="20" font-weight="700" fill="${ac}">&lt;/&gt;</text>`;
+  } else if (a.style === "fresh") {
+    s += `<rect x="88" y="68" width="244" height="178" rx="18" fill="#fff" stroke="${ac}" stroke-opacity=".25"/>`;
+    const hs = Array.from({ length: 6 }, () => 30 + r() * 90);
+    hs.forEach((h, i) => s += `<rect x="${112 + i * 34}" y="${226 - h}" width="22" height="${h}" rx="6" fill="url(#hg)" opacity="${.55 + i * .07}"/>`);
+    s += `<polyline points="${hs.map((h, i) => `${123 + i * 34},${214 - h}`).join(" ")}" fill="none" stroke="${ac2}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>`;
+    hs.forEach((h, i) => s += `<circle cx="${123 + i * 34}" cy="${214 - h}" r="4" fill="#fff" stroke="${ac2}" stroke-width="2.5"/>`);
+  } else if (a.style === "premium") {
+    [60, 92, 124].forEach(rr => s += `<circle cx="210" cy="160" r="${rr}" fill="none" stroke="${ac}" stroke-opacity=".45" stroke-width="1.2"/>`);
+    s += `<polygon points="210,92 262,148 210,232 158,148" fill="url(#hg)"/><polygon points="210,92 236,148 210,232" fill="#000" opacity=".12"/>
+      <line x1="158" y1="148" x2="262" y2="148" stroke="#000" stroke-opacity=".18"/>`;
+    for (let i = 0; i < 5; i++) { const x = 100 + r() * 220, y = 50 + r() * 220; s += `<path d="M${x} ${y - 7}L${x + 2} ${y - 2}L${x + 7} ${y}L${x + 2} ${y + 2}L${x} ${y + 7}L${x - 2} ${y + 2}L${x - 7} ${y}L${x - 2} ${y - 2}Z" fill="${ac2}" opacity=".9"/>`; }
+  } else {
+    s += `<rect x="120" y="80" width="190" height="150" rx="26" fill="${ac2}" transform="rotate(-9 215 155)"/>
+      <rect x="112" y="84" width="190" height="150" rx="26" fill="${ac}" transform="rotate(5 207 159)"/>
+      <rect x="116" y="86" width="190" height="150" rx="26" fill="#fff"/>
+      <text x="211" y="178" text-anchor="middle" font-size="64">${p.emoji}</text>`;
+    for (let i = 0; i < 6; i++) s += `<circle cx="${90 + r() * 250}" cy="${40 + r() * 240}" r="${3 + r() * 5}" fill="${i % 2 ? ac : ac2}"/>`;
+  }
+  const spots = [[22, 30], [338, 22], [344, 250], [16, 252]];
+  p.courses.slice(0, 4).forEach((c, i) => s += `<g transform="translate(${spots[i][0]},${spots[i][1]})"><rect width="62" height="44" rx="13" fill="${card}" stroke="${ac}" stroke-opacity=".5"/>
+    <text x="31" y="28" text-anchor="middle" font-family="Segoe UI, sans-serif" font-weight="700" font-size="15" fill="${ac}">${abbr(c)}</text></g>`);
+  return s + `</svg>`;
+}
+
+/* ---- Countdown ---- */
+function cdParts(iso) {
+  let s = Math.max(0, Math.floor((new Date(iso + "T23:59:59") - new Date()) / 1000));
+  const d = Math.floor(s / 86400); s %= 86400; const h = Math.floor(s / 3600); s %= 3600;
+  return [[d, "days"], [h, "hrs"], [Math.floor(s / 60), "min"], [s % 60, "sec"]];
+}
+const cdHTML = iso => cdParts(iso).map(([v, l]) => `<div><b>${pad2(v)}</b><span>${l}</span></div>`).join("");
+setInterval(() => { const el = document.getElementById("cd"); if (el) el.innerHTML = cdHTML(el.dataset.end); }, 1000);
+
+/* ---- Landing page (course-detail layout, modelled on the reference pages) ---- */
+const TIERS = { basic: { label: "Basic", ic: "📘" }, pro: { label: "Pro", ic: "⚡" }, premium: { label: "Premium", ic: "👑" } };
+const tierBadge = t => TIERS[t] ? `<span class="tier ${t}">${TIERS[t].ic} ${TIERS[t].label}</span>` : "";
+const LESSONS = {
+  "React": ["JSX and components", "State and props", "Hooks", "Routing", "Calling APIs"],
+  "Node.js": ["Node basics", "Express routes", "Middleware", "Working with databases", "Login with JWT"],
+  "FastAPI": ["Path and query params", "Pydantic models", "Async endpoints", "Authentication", "Deploying an API"],
+  "Python": ["Syntax and data types", "Functions", "Files and errors", "Useful libraries", "Automation project"],
+  "SQL": ["SELECT and filters", "Joins", "GROUP BY", "Subqueries", "Window functions"],
+  "Power BI": ["Loading data", "Data modelling", "DAX basics", "Visuals", "Publishing reports"],
+  "Tableau": ["Connecting data", "Charts", "Calculated fields", "Dashboards", "Stories"],
+  "Agile": ["Agile manifesto", "Scrum roles", "Sprint planning", "Stand-ups and retros", "Kanban and Jira"],
+};
+const FEATURE_INFO = {
+  "Course access": ["📚", "Full course access", "Every lesson in the courses below"],
+  "Recorded videos": ["🎬", "Recorded videos", "Watch any lesson again, at your own pace"],
+  "Study materials (PDFs, notes)": ["📄", "Study materials", "PDFs and notes for every module"],
+  "Live sessions": ["🎥", "Live sessions", "Weekly live classes and doubt clearing"],
+  "Projects & assignments": ["🛠️", "Projects & assignments", "Hands-on work you can show employers"],
+  "Upload support": ["⬆️", "Upload support", "Submit your work and get it reviewed"],
+  "Doubt support": ["💬", "Doubt support", "Ask questions and get answers"],
+  "1-on-1 mentorship": ["🧑‍🏫", "1-on-1 mentorship", "Personal guidance from a mentor"],
+  "Certificate": ["🏅", "Certificate", "Certificate of completion"],
+};
+const hoursOf = p => p.courses.length * 14;
+const lessonsOf = p => p.courses.reduce((a, c) => a + (LESSONS[c] || []).length * 3, 0);
+
+function viewLanding() {
+  const p = pkgById(S.selected);
+  if (!p) return `<div class="card empty" style="margin:28px">This package no longer exists. <a class="lnk" onclick="go('pricing')">See packages</a></div>`;
+  const st = status(p), canBuy = st === "live";
+  if ((!p.ai || !p.ai.style) && generating !== p.id) setTimeout(() => regenerate(p.id, true), 0);
+  const a = generating === p.id || !p.ai || !p.ai.style ? null : p.ai;
+  const style = a ? STYLES[a.style] : null;
+  const vars = a ? `--lp-bg:${a.palette[0]};--ac:${a.palette[1]};--ac2:${a.palette[2]};--on-ac:${onColor(a.palette[1])};` : "";
+  return `
+  ${builderBar(p, a)}
+  <div class="lp ${a ? "s-" + a.style : ""} ${style?.dark ? "dark" : ""}" style="${vars}">
+    ${a ? bannerHTML(p, a, st) : heroLoading()}
+    <div class="lp-body">
+      <div class="land">
+        <div>${a ? tabsNav(p) + sectionsHTML(p) : `<div class="card pad"><div class="skel-l" style="width:40%"></div><div class="skel-l"></div><div class="skel-l" style="width:80%"></div></div>`}</div>
+        ${buyCardHTML(p, st, canBuy, a)}
+      </div>
+    </div>
+  </div>`;
+}
+function builderBar(p, a) {
+  const busy = generating === p.id;
+  return `<div class="builder">
+    <b>🛠 Page builder</b><span class="tiny" style="color:#9fc3c9">admin only · students don't see this bar</span><div style="flex:1"></div>
+    ${a ? `<label class="row" style="gap:6px">Style
+      <select onchange="setStyle(${p.id}, this.value)">
+        <option value="" ${!a.styleOverride ? "selected" : ""}>✨ AI pick (${STYLES[a.autoStyle].label})</option>
+        ${Object.entries(STYLES).map(([k, v]) => `<option value="${k}" ${a.styleOverride === k ? "selected" : ""}>${v.label}</option>`).join("")}
+      </select></label>
+      ${a.edited ? '<span class="pill warn">Text edited</span>' : '<span class="pill ai">AI text</span>'}
+      <button class="btn ghost sm" onclick="openPageText(${p.id})">✎ Edit text</button>` : ""}
+    <button class="btn ghost sm" onclick="regenerate(${p.id})" ${busy ? "disabled" : ""}>↻ Regenerate</button>
+  </div>`;
+}
+function heroLoading() {
+  const steps = ["Choosing a style and colours", "Writing the page", "Generating the banner image"];
+  return `<section class="lp-hero loading">
+    <div><div class="tiny" style="margin-bottom:10px">✨ AI is building this page…</div>
+      ${steps.map((t, i) => `<div class="gen-step ${i < genStage ? "done" : i === genStage ? "now" : ""}">${i < genStage ? "✓" : i === genStage ? '<span class="mini-spin"></span>' : "○"} ${t}</div>`).join("")}</div>
+    <div class="skel-img"></div>
+  </section>`;
+}
+function bannerHTML(p, a, st) {
+  const left = daysTo(p.publishTo);
+  const facts = [["🌐", "Online"], ["⏳", durShort(p.duration)], ["📚", `${p.courses.length} course${p.courses.length === 1 ? "" : "s"}`], ["🕒", `${hoursOf(p)}+ hours`], ["🗣️", "English"]];
+  return `<section class="lp-hero">
+    <div>
+      <div class="crumb"><a onclick="go('pricing')">Packages</a> › ${esc(p.name)}</div>
+      <div class="badges">${tierBadge(p.tier)}${p.popular ? '<span class="bdg hot">🔥 Bestseller</span>' : ""}${p.features.includes("Certificate") ? '<span class="bdg">🏅 Certificate</span>' : ""}${p.trialDays ? `<span class="bdg">🎁 ${p.trialDays}-day free trial</span>` : ""}</div>
+      <h1>${esc(a.headline)}</h1>
+      <div class="tagline">${esc(a.tagline)}</div>
+      <p>${esc(a.blurb)}</p>
+      <div class="facts">${facts.map(([i, t]) => `<span>${i} ${esc(t)}</span>`).join("")}</div>
+      <div class="row wrap" style="margin-top:22px;gap:10px">
+        <button class="btn lp-cta" onclick="document.getElementById('buy').scrollIntoView({behavior:'smooth',block:'center'})">Enroll for ${inr(p.offerPrice)} <s style="opacity:.7;font-weight:500">${inr(p.actualPrice)}</s></button>
+        ${p.trialDays && st === "live" ? `<button class="btn lp-ghost" onclick="startTrialFlow()">🎁 Try free for ${p.trialDays} day${p.trialDays === 1 ? "" : "s"}</button>` : `<button class="btn lp-ghost" onclick="document.getElementById('curriculum').scrollIntoView({behavior:'smooth'})">View curriculum</button>`}
+      </div>
+      ${st === "live" ? `<div class="tiny" style="margin-top:12px;opacity:.8">🔥 ${pct(p)}% off · offer ends in ${left} day${left === 1 ? "" : "s"}</div>` : ""}
+    </div>
+    <div class="lp-art">${heroArt(p, a)}<span class="aitag">✨ AI-generated image</span></div>
+  </section>`;
+}
+function tabsNav(p) {
+  const tabs = [["overview", "Overview"], ["learn", "What you'll learn"], ["curriculum", "Curriculum"], ["audience", "Who it's for"], p.features.includes("Certificate") ? ["certificate", "Certificate"] : null, ["fees", "Fees"], ["faqs", "FAQs"]].filter(Boolean);
+  return `<nav class="lp-tabs">${tabs.map(([id, t]) => `<a onclick="document.getElementById('${id}').scrollIntoView({behavior:'smooth',block:'start'})">${t}</a>`).join("")}</nav>`;
+}
+function sectionsHTML(p) {
+  const { field, role } = profileOf(p);
+  const has = f => p.features.includes(f);
+  const level = p.tier === "premium" ? "Beginner to Advanced" : p.tier === "pro" ? "Beginner to Intermediate" : "Beginner";
+  const tiles = [["Tier", TIERS[p.tier]?.label || "—", "t1"], ["Level", level, "t2"], ["Credential", has("Certificate") ? "Certificate of completion" : "—", "t3"], ["Access", durShort(p.duration), "t4"]];
+  const nums = [["Courses", p.courses.length], ["Learning hours", hoursOf(p) + "+"], ["Lessons", lessonsOf(p)], ["Projects", has("Projects & assignments") ? p.courses.length : "—"]];
+  const qf = [
+    ["Medium of instruction", "English"],
+    ["Mode of learning", has("Live sessions") ? "Self-paced + live classes" : "Self-paced"],
+    ["Mode of delivery", [has("Recorded videos") && "Recorded videos", has("Study materials (PDFs, notes)") && "PDFs & notes", has("Live sessions") && "Live sessions"].filter(Boolean).join(", ") || "Online lessons"],
+    ["Access", durLabel(p.duration)],
+    ["Free trial", p.trialDays ? `${p.trialDays} day${p.trialDays === 1 ? "" : "s"}, no payment needed` : "Not available"],
+  ];
+  const AUD = {
+    web: [["🎓", "Students & freshers", "who want their first developer job"], ["🔁", "Career switchers", "moving into tech from another field"], ["💼", "Working developers", "adding full stack skills"]],
+    data: [["🎓", "Students", "heading into analytics roles"], ["📋", "Working professionals", "who live in Excel and want more"], ["🧑‍💼", "Managers", "who want to read the numbers themselves"]],
+    def: [["🎓", "Students & freshers", "building job-ready skills"], ["🔁", "Career switchers", "who want a clear path"], ["💼", "Professionals", "levelling up at work"]],
+  };
+  const aud = AUD[field] || AUD.def;
+  const learn = [...p.courses.map(c => `Master ${c}: ${(COURSE_INFO[c] || ["hands-on lessons"])[0].toLowerCase()}`),
+    has("Live sessions") && "Clear doubts in weekly live sessions", has("Projects & assignments") && "Build real projects for your portfolio", has("Certificate") && "Earn a certificate of completion"].filter(Boolean);
+  const skills = p.courses.flatMap(c => [c, ...(LESSONS[c] || []).slice(1, 3)]);
+  const included = p.features.map(f => FEATURE_INFO[f]).filter(Boolean);
+  included.push(["♾️", durLabel(p.duration), p.duration === "lifetime" ? "Including future updates" : "From the day you pay"], ["📱", "Mobile & desktop", "Learn anywhere, any time"]);
+  const faqs = [
+    ["Who can join?", "Anyone — no prior experience needed. A laptop and an internet connection are enough."],
+    ["How long do I get access?", p.duration === "lifetime" ? "For life — including future updates to these courses." : `${durLabel(p.duration)}, counted from the day you pay.`],
+    p.trialDays ? ["How does the free trial work?", `Sign up and start learning for ${p.trialDays} day${p.trialDays === 1 ? "" : "s"} without paying. Upgrade any time to keep your access.`] : null,
+    ["How do I pay?", "Securely through Razorpay: UPI, cards, net banking, wallets or Pay Later."],
+    ["When can I start?", "Straight after payment. You'll get a confirmation email and your courses unlock immediately."],
+    has("Live sessions") ? ["When are the live sessions?", "Schedules are shared on your dashboard and in the learners' WhatsApp group."] : null,
+    has("Certificate") ? ["What certificate will I get?", "A certificate of completion once you finish the courses in this package."] : null,
+    ["Will this price last?", `${inr(p.offerPrice)} is the offer price until ${fmtDate(p.publishTo)}. After that the price may change.`],
+  ].filter(Boolean);
+  return `
+    <section class="card pad lp-sec" id="overview">
+      <h2><span class="h-ic">📌</span>Overview</h2>
+      <div class="tiles">${tiles.map(([k, v, c]) => `<div class="${c}"><small>${k}</small><b>${esc(v)}</b></div>`).join("")}</div>
+      <div class="nums">${nums.map(([k, v]) => `<div><small>${k}</small><b>${v}</b></div>`).join("")}</div>
+      <h3 style="margin-top:18px">Quick facts</h3>
+      <table class="qf">${qf.map(([k, v]) => `<tr><td>${k}</td><td>${esc(v)}</td></tr>`).join("")}</table>
+      <h3 style="margin-top:18px">About this package</h3>
+      <p class="muted" style="margin:0">The ${esc(p.name)} takes you from the basics to job-ready skills as a ${role}. ${esc(p.desc || "")} Each course is split into short lessons${has("Recorded videos") ? " with recorded videos you can replay any time" : ""}${has("Projects & assignments") ? ", with hands-on assignments after every module" : ""}.</p>
+    </section>
+
+    <section class="card pad lp-sec" id="learn">
+      <h2><span class="h-ic">🎯</span>What you'll learn</h2>
+      <div class="learn2">${learn.map(t => `<div><span class="tick">✓</span>${esc(t)}</div>`).join("")}</div>
+      <h3 style="margin-top:18px">Skills you'll master</h3>
+      <div class="chips">${skills.map(s => `<span>${esc(s)}</span>`).join("")}</div>
+    </section>
+
+    <section class="card pad lp-sec" id="curriculum">
+      <div class="row between wrap"><h2 style="margin:0"><span class="h-ic">🗂️</span>Curriculum</h2><span class="tiny">${p.courses.length} modules · ${lessonsOf(p)} lessons · ${hoursOf(p)}+ hours</span></div>
+      <div style="height:12px"></div>
+      ${p.courses.map((c, i) => `<details class="mod" ${i === 0 ? "open" : ""}><summary><span class="n">${i + 1}</span><span style="flex:1"><small>Module ${i + 1}</small><b>${esc(c)}</b></span><span class="tiny">${(LESSONS[c] || []).length * 3} lessons · 14 hrs</span></summary>
+        <div class="lessons">${(LESSONS[c] || ["Lessons"]).map(l => `<div>${has("Recorded videos") ? "▶" : "•"} ${esc(l)}</div>`).join("")}</div></details>`).join("")}
+    </section>
+
+    ${has("Projects & assignments") ? `
+    <section class="card pad lp-sec">
+      <h2><span class="h-ic">🛠️</span>What you'll build</h2>
+      <div class="builds">${p.courses.map(c => COURSE_INFO[c]).filter(Boolean).slice(0, 4).map(([, proj, ic]) => `<div><span>${ic}</span><b>${esc(proj)}</b></div>`).join("")}</div>
+    </section>` : ""}
+
+    <section class="card pad lp-sec" id="audience">
+      <h2><span class="h-ic">👋</span>Who it's for</h2>
+      <div class="aud">${aud.map(([ic, t, d]) => `<div><span>${ic}</span><b>${t}</b><div class="tiny">${d}</div></div>`).join("")}</div>
+      <h3 style="margin-top:18px">Requirements</h3>
+      <div class="learn2" style="grid-template-columns:1fr">${["No prior experience needed", "A laptop or desktop with internet", "3–5 hours a week to learn"].map(t => `<div><span class="tick">•</span>${t}</div>`).join("")}</div>
+    </section>
+
+    ${has("Certificate") ? `
+    <section class="card pad lp-sec" id="certificate">
+      <h2><span class="h-ic">🏅</span>Certificate</h2>
+      <p class="muted" style="margin-top:0">Earn this certificate when you complete the package.</p>
+      <div class="cert"><div class="cert-in">
+        <small>EDU TRANSFORM</small><div class="ct">Certificate of Completion</div>
+        <div class="tiny">This is to certify that</div><div class="cn">[ Student name ]</div>
+        <div class="tiny">has successfully completed the</div><b>${esc(p.name)}</b>
+        <div class="row between" style="margin-top:18px;font-size:11px;color:var(--ink-3)"><span>Cert no: ET-XXXX</span><span>Issue date: [DD/MM/YYYY]</span></div>
+      </div></div>
+    </section>` : ""}
+
+    <section class="card pad lp-sec" id="fees">
+      <h2><span class="h-ic">💳</span>Fees & what's included</h2>
+      <div class="fee">
+        <div><small>Package fee</small><div class="big">${inr(p.offerPrice)} <s>${inr(p.actualPrice)}</s></div>
+          <div class="save">You save ${inr(p.actualPrice - p.offerPrice)} (${pct(p)}% off)</div>
+          <div class="tiny">One-time payment · instant access${p.trialDays ? ` · ${p.trialDays}-day free trial available` : ""}</div></div>
+        <button class="btn lp-cta" onclick="proceedToPay()" ${status(p) === "live" ? "" : "disabled"}>Enroll now →</button>
+      </div>
+      <div class="incl-grid">${included.map(([ic, t, d]) => `<div><span>${ic}</span><b>${esc(t)}</b><div class="tiny">${esc(d)}</div></div>`).join("")}</div>
+      <div class="paychips"><b>Secure payments by Razorpay</b>${["UPI", "Visa", "Mastercard", "RuPay", "Net banking", "Wallets", "Pay Later"].map(x => `<span>${x}</span>`).join("")}</div>
+    </section>
+
+    <section class="card pad lp-sec" id="faqs">
+      <h2><span class="h-ic">❓</span>Frequently asked questions</h2>
+      ${faqs.map(([q, ans], i) => `<details ${i === 0 ? "open" : ""}><summary>${esc(q)}</summary><div class="muted">${esc(ans)}</div></details>`).join("")}
+    </section>`;
+}
+function buyCardHTML(p, st, canBuy, a) {
+  const mine = S.user && S.purchases.find(x => x.pkg === p.id && !x.trial);
+  const trialUsed = S.user && S.trials.some(t => t.pkg === p.id && t.email === S.user.email);
+  const incl = [["♾️", durLabel(p.duration)], ...p.features.filter(f => f !== "Course access").map(f => FEATURE_INFO[f]).filter(Boolean).map(([i, t]) => [i, t]), ["📱", "Mobile & desktop access"]];
+  return `
+    <aside class="card buy" id="buy">
+            <div class="pad" style="padding-top:16px">
+        <div class="row between"><small class="tiny" style="text-transform:uppercase;letter-spacing:.06em">Package fee</small>${tierBadge(p.tier)}</div>
+        <div class="row between"><div><div class="big">${inr(p.offerPrice)}</div><div class="was"><s>${inr(p.actualPrice)}</s> <span class="pill ok">${pct(p)}% off</span></div></div><div style="font-size:30px">${p.emoji}</div></div>
+        ${canBuy ? `<div class="tiny" style="margin-top:10px;font-weight:600;color:var(--warn)">⏳ Offer ends in</div><div class="cd" id="cd" data-end="${p.publishTo}">${cdHTML(p.publishTo)}</div>`
+          : `<div class="note" style="margin-top:10px">${st === "scheduled" ? `Sales open on ${fmtDate(p.publishFrom)}.` : `This offer ended on ${fmtDate(p.publishTo)}.`}</div>`}
+        ${S.user ? `<div class="signed"><span class="avatar grad">${esc(S.user.name[0])}</span><div style="flex:1;min-width:0"><b>${esc(S.user.name)}</b><div class="tiny">${esc(S.user.email)}</div></div><a class="lnk tiny" onclick="S.user=null;save();render()">Not you?</a></div>` : ""}
+        ${mine ? `<button class="btn block" onclick="go('student-dashboard')">✓ You own this — go to dashboard</button>` : `
+        <button class="btn rzp block" style="padding:13px;font-size:15px;margin-top:10px" onclick="proceedToPay()" ${canBuy ? "" : "disabled"}>Enroll now · ${inr(p.offerPrice)} →</button>
+        ${p.trialDays ? `<button class="btn ghost block" style="margin-top:8px;padding:11px" onclick="startTrialFlow()" ${canBuy && !trialUsed ? "" : "disabled"}>${trialUsed ? "Free trial already used" : `🎁 Start ${p.trialDays}-day free trial`}</button>
+          <div class="tiny center" style="margin-top:6px">${trialUsed ? "Upgrade to keep learning." : "No payment needed for the trial."}</div>` : ""}`}
+        ${!mine ? `<div class="tiny center" style="margin-top:8px">🔐 You'll sign in${S.user ? "" : " or create an account"} before paying.</div>` : ""}
+        <div class="incl-list"><b>This package includes</b>${incl.map(([i, t]) => `<div><span>${i}</span>${esc(t)}</div>`).join("")}</div>
+        <div class="rzp-url">🔒 <span>Secure checkout by <b>Razorpay</b>. Opens right here — you won't leave this page.</span></div>
+      </div>
+    </aside>`;
+}
+
+/* ---- Sign up (modal) → pay or start trial ---- */
+function bindSignup() {}
+function openAuth(next) {
+  const p = pkgById(S.selected);
+  const goal = next === "trial" ? "start trial" : next === "pay" ? "continue to payment" : "";
+  if (S.user && authTab === "me") {
+    openModal(dialog("Sign in to continue", `
+      <div class="muted" style="margin-bottom:12px">Please sign in before you ${next === "trial" ? "start the free trial" : "pay"}.</div>
+      <div class="signed" style="margin:0"><span class="avatar grad">${esc(S.user.name[0])}</span><div style="flex:1;min-width:0"><b>${esc(S.user.name)}</b><div class="tiny">${esc(S.user.email)} · ${esc(S.user.phone)}</div></div></div>
+      <form id="authForm" novalidate autocomplete="off" onsubmit="event.preventDefault();submitAuth('${next}')">
+        <div class="field" style="margin-top:12px"><label class="f">Password *</label><input class="in" name="password" type="password" placeholder="Your password"><div class="ferr" data-for="password"></div></div>
+      </form>
+      <a class="lnk tiny" onclick="authTab='login';openAuth('${next}')">Not you? Sign in with a different account</a>`,
+      `<button class="btn ghost" onclick="closeModal()">Cancel</button><button class="btn ${next === "trial" ? "" : "rzp"}" onclick="submitAuth('${next}')">Sign in & ${goal} →</button>`));
+    setTimeout(() => document.querySelector('#authForm [name=password]')?.focus(), 0);
+    return;
+  }
+  const body = `
+    <div class="tabs"><button class="${authTab === "signup" ? "on" : ""}" onclick="authTab='signup';openAuth('${next}')">Sign up</button><button class="${authTab === "login" ? "on" : ""}" onclick="authTab='login';openAuth('${next}')">I have an account</button></div>
+    <form id="authForm" novalidate autocomplete="off" onsubmit="event.preventDefault();submitAuth('${next}')" oninput="if(event.target.name&&event.target.type!=='password'&&event.target.type!=='checkbox')draft[event.target.name]=event.target.value">
+      ${authTab === "signup" ? `
+      <div class="field"><label class="f">Full name *</label><input class="in" name="name" value="${esc(draft.name)}" placeholder="Priya Shah"><div class="ferr" data-for="name"></div></div>
+      <div class="field"><label class="f">Email *</label><input class="in" name="email" type="email" value="${esc(draft.email)}" placeholder="you@example.com"><div class="ferr" data-for="email"></div></div>
+      <div class="field"><label class="f">WhatsApp number *</label><div class="row" style="gap:6px"><span class="in" style="width:62px;text-align:center;background:#f7f5f0">+91</span><input class="in" name="phone" inputmode="numeric" maxlength="10" value="${esc(draft.phone)}" placeholder="98765 43210"></div><div class="ferr" data-for="phone"></div></div>
+      <div class="field"><label class="f">Create password *</label><input class="in" name="password" type="password" placeholder="At least 8 characters"><div class="ferr" data-for="password"></div></div>
+      <div class="checks" style="grid-template-columns:1fr;margin-bottom:6px"><label><input type="checkbox" name="terms"> I agree to the terms &amp; refund policy</label></div><div class="ferr" data-for="terms"></div>`
+      : `
+      <div class="field"><label class="f">Email *</label><input class="in" name="email" type="email" value="${esc(draft.email)}" placeholder="you@example.com"><div class="ferr" data-for="email"></div></div>
+      <div class="field"><label class="f">Password *</label><input class="in" name="password" type="password"><div class="ferr" data-for="password"></div></div>`}
+    </form>`;
+  const title = next === "trial" ? `Sign in to start your ${p.trialDays}-day free trial` : next === "pay" ? `Sign in to enroll in ${esc(p.name)}` : "Log in or sign up";
+  openModal(dialog(title, body,
+    `<button class="btn ghost" onclick="closeModal()">Cancel</button><button class="btn ${next === "trial" || !goal ? "" : "rzp"}" onclick="submitAuth('${next}')">${authTab === "signup" ? "Sign up" : "Log in"}${goal ? " & " + goal : ""} →</button>`));
+}
+function submitAuth(next) {
+  const f = document.getElementById("authForm"), d = new FormData(f);
+  if (authTab === "me" && S.user) {
+    const el = f.querySelector("[data-for=password]"); el.textContent = "";
+    if (!(d.get("password") || "")) { el.textContent = "Enter your password to sign in."; f.password.classList.add("err"); f.password.focus(); return; }
+    closeModal(); render(); toast("Signed in as " + S.user.name);
+    if (next === "trial") startTrial(); else if (next === "pay") openCheckout();
+    return;
+  }
+  f.querySelectorAll(".ferr").forEach(x => x.textContent = ""); f.querySelectorAll(".in").forEach(x => x.classList.remove("err"));
+  const errs = {}, email = (d.get("email") || "").trim();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) errs.email = "Enter a valid email — your receipt goes here.";
+  let user = null;
+  if (authTab === "signup") {
+    const name = (d.get("name") || "").trim(), phone = (d.get("phone") || "").replace(/\D/g, ""), pw = d.get("password") || "";
+    if (name.length < 2) errs.name = "Enter your full name.";
+    if (!/^[6-9]\d{9}$/.test(phone)) errs.phone = "Enter a 10-digit Indian mobile number.";
+    if (pw.length < 8) errs.password = "Use at least 8 characters.";
+    if (!d.get("terms")) errs.terms = "Please accept the terms to continue.";
+    user = { name, email, phone: `+91 ${phone.slice(0, 5)} ${phone.slice(5)}` };
+  } else {
+    if (!(d.get("password") || "")) errs.password = "Enter your password.";
+    user = { name: email.split("@")[0].replace(/[._-]+/g, " ").replace(/\b\w/g, c => c.toUpperCase()), email, phone: "+91 98200 55555" };
+  }
+  if (Object.keys(errs).length) {
+    Object.entries(errs).forEach(([k, m]) => { const el = f.querySelector(`[data-for="${k}"]`); if (el) el.textContent = m; f.querySelector(`[name="${k}"]`)?.classList.add("err"); });
+    f.querySelector(".in.err")?.focus(); return;
+  }
+  S.user = user; draft = {}; save(); closeModal(); render();
+  toast(authTab === "signup" ? "Account created" : "Logged in");
+  if (next === "trial") startTrial(); else if (next === "pay") openCheckout();
+}
+// Sign-in is required every time before paying or starting a trial
+function proceedToPay() { authTab = S.user ? "me" : "signup"; openAuth("pay"); }
+function startTrialFlow() { authTab = S.user ? "me" : "signup"; openAuth("trial"); }
+function logIn() { authTab = "login"; openAuth("none"); }
+function logOut() { S.user = null; save(); if (S.view === "student-dashboard") S.view = "pricing"; render(); toast("Logged out"); }
+function startTrial() {
+  const p = pkgById(S.selected);
+  if (!p?.trialDays) return toast("This package has no free trial");
+  if (S.purchases.some(x => x.pkg === p.id && !x.trial)) return toast("You already own this package");
+  if (S.trials.some(t => t.pkg === p.id && t.email === S.user.email)) { render(); return toast("You've already used the free trial for this package"); }
+  const now = Date.now(), expires = now + p.trialDays * 86400000, id = "trial_" + rid();
+  S.trials.push({ id, name: S.user.name, email: S.user.email, phone: S.user.phone, pkg: p.id, at: now, expires, converted: false, nudgedAt: null });
+  S.purchases.push({ pkg: p.id, orderId: null, trialId: id, trial: true, at: now, expires, joined: false });
+  S.lastTrial = id; save(); go("trial-started");
+}
+function viewTrialStarted() {
+  const t = S.trials.find(x => x.id === S.lastTrial), p = t && pkgById(t.pkg);
+  if (!t || !p) return `<div class="card empty" style="margin:28px">No trial yet. <a class="lnk" onclick="go('pricing')">See packages</a></div>`;
+  return `
+  <div class="card result">
+    <div class="bigcheck" style="background:linear-gradient(135deg,var(--brand),var(--brand-2))">🎁</div>
+    <h1 style="font-size:28px">Your free trial has started!</h1>
+    <div class="muted">You can use the ${esc(p.name)} for ${p.trialDays} day${p.trialDays === 1 ? "" : "s"}, until <b>${new Date(t.expires).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</b>. No payment taken.</div>
+    <div class="enrolled" style="margin-top:18px"><b>Unlocked during your trial:</b><br>${p.courses.map(c => `<span>${c}</span>`).join("")}</div>
+    <div class="mailbox"><div style="font-size:26px">📧</div><div style="flex:1"><b>Welcome email sent</b><div class="tiny">Trial details sent to ${esc(t.email)}</div></div></div>
+    <button class="btn rzp block" onclick="go('landing',{pkg:${p.id}});proceedToPay()">Upgrade now for ${inr(p.offerPrice)} — keep your access</button>
+    <button class="btn ghost block" style="margin-top:10px" onclick="go('student-dashboard')">Start learning → dashboard</button>
+  </div>`;
+}
+
+/* ============================== 4. Razorpay (mock hosted page) ============================== */
+let payState = "choose";
+function openCheckout() { payState = "choose"; S.pendingOrder = "order_" + rid(); renderCheckout(); document.getElementById("overlay").classList.add("show"); renderSteps(3); }
+function renderCheckout() {
+  const p = pkgById(S.selected);
+  const methods = [["UPI", "📱", "Google Pay, PhonePe, Paytm"], ["Cards", "💳", "Visa, Mastercard, RuPay"], ["Net Banking", "🏦", "All major banks"], ["Wallets", "👛", "Paytm, Mobikwik"], ["Pay Later", "🕒", "Simpl, LazyPay"]];
+  let right;
+  if (payState === "processing") right = `<div style="padding:110px 0;text-align:center"><div class="spinner"></div><b>Processing payment…</b><div class="tiny">Don't close this window</div></div>`;
+  else if (payState === "failed") right = `<div style="padding:60px 10px;text-align:center"><div style="font-size:42px">⚠️</div><b>Payment failed</b>
+      <div class="tiny" style="margin:6px 0 18px">No money was taken. Try again, or choose another method.<br>Our team may also message you on WhatsApp (${esc(S.user.phone)}) with a link to finish.</div>
+      <div class="row" style="justify-content:center"><button class="btn ghost" onclick="closeModal();render()">Close</button><button class="btn rzp" onclick="S.pendingOrder='order_'+rid();payState='choose';renderCheckout()">Try again</button></div></div>`;
+  else right = `<b>Payment options</b><div style="height:12px"></div>
+      <div class="methods">${methods.map(([m, ic, sub]) => `<button class="${S.payMethod === m ? "on" : ""}" onclick="S.payMethod='${m}';renderCheckout()"><span class="dot"></span>${ic}<span style="flex:1"><b style="font-weight:600">${m}</b><div class="tiny">${sub}</div></span></button>`).join("")}</div>
+      <button class="btn rzp block" style="padding:13px;margin-top:6px" onclick="pay(false)">Pay ${inr(p.offerPrice)}</button>
+      <div class="center" style="margin-top:10px"><a class="tiny" style="cursor:pointer;text-decoration:underline" onclick="pay(true)">Simulate a failed payment</a></div>`;
+  document.getElementById("modal").innerHTML = `
+    <div class="browser">
+      <div class="checkout">
+        <div class="left">
+          <div class="gw">Razorpay</div><div class="tiny">Checkout (mock — no real payment)</div>
+          <div class="amt">${inr(p.offerPrice)}</div><div class="muted">${esc(p.name)}</div>
+          <div class="tiny">Order <code>${esc(S.pendingOrder)}</code><br>created by our server at the package's current price</div>
+          <div class="tiny" style="margin-top:10px">Paying as<br><b style="color:var(--ink)">${esc(S.user.name)}</b><br>${esc(S.user.email)}<br>${esc(S.user.phone)}</div>
+          <div style="flex:1"></div><div class="tiny">🛡️ Secure &amp; encrypted payments</div>
+        </div>
+        <div class="right"><button class="x" style="position:absolute;top:12px;right:14px" onclick="closeModal();render()" ${payState === "processing" ? "disabled" : ""} title="Close">×</button>${right}</div>
+      </div>
+    </div>`;
+}
+function pay(fail) {
+  payState = "processing"; renderCheckout();
+  setTimeout(() => {
+    if (fail) {
+      const p = pkgById(S.selected);
+      S.orders.push({ id: S.pendingOrder, name: S.user.name, email: S.user.email, phone: S.user.phone, pkg: p.id, amount: p.offerPrice, method: S.payMethod, status: "failed", at: Date.now(), emailSent: false, reminderAt: null });
+      payState = "failed"; save(); renderCheckout(); return;
+    }
+    completeOrder(S.selected, S.payMethod); closeModal(); go("success");
+  }, 1400);
+}
+function completeOrder(pkgId, method) {
+  const p = pkgById(pkgId), id = S.pendingOrder || "order_" + rid(); S.pendingOrder = null;
+  const expires = durMs(p.duration) ? Date.now() + durMs(p.duration) : null;
+  S.trials.forEach(t => { if (t.pkg === pkgId && t.email === S.user.email) t.converted = true; });
+  S.orders.push({ id, name: S.user.name, email: S.user.email, phone: S.user.phone, pkg: pkgId, amount: p.offerPrice, method, status: "paid", at: Date.now(), emailSent: true, reminderAt: null });
+  S.purchases = S.purchases.filter(x => x.pkg !== pkgId);
+  S.purchases.push({ pkg: pkgId, orderId: id, at: Date.now(), expires, joined: false });
+  S.selected = pkgId; S.lastOrder = id; save();
+}
+
+/* ============================== 5. Success + email ============================== */
+function lastPurchase() { return S.purchases.find(x => x.orderId === S.lastOrder) || S.purchases[S.purchases.length - 1]; }
+function viewSuccess() {
+  const pur = lastPurchase(), p = pur && pkgById(pur.pkg), o = pur && S.orders.find(x => x.id === pur.orderId);
+  if (!p || !o) return `<div class="card empty">No purchase yet. <a class="lnk" onclick="go('pricing')">See packages</a></div>`;
+  const colors = ["#0e9f9a", "#1d6fb8", "#f5b700", "#ef6f6c", "#8b5cf6"];
+  const confetti = Array.from({ length: 18 }, (_, i) => `<i style="left:${(i * 53) % 100}%;top:-10px;background:${colors[i % 5]};animation-delay:${(i % 6) * .35}s"></i>`).join("");
+  return `
+  <div class="card result">
+    <div class="confetti">${confetti}</div>
+    <div class="bigcheck">✓</div>
+    <h1 style="font-size:28px">Payment successful!</h1>
+    <div class="muted">Thank you for your purchase. Your package is now active.</div>
+    <div class="activated"><div class="pkg-ico" style="background:#fff">${p.emoji}</div>
+      <div><b style="font-size:16px">${esc(p.name)}</b><div class="tiny">Activated · ${pur.expires ? "valid until " + new Date(pur.expires).toLocaleDateString("en-IN") : "lifetime access"} · ${inr(o.amount)} · ${o.id}</div></div></div>
+    <div class="mailbox"><div style="font-size:26px">📧</div><div style="flex:1"><b>Confirmation email sent</b><div class="tiny">Receipt and course access details sent to ${esc(o.email)}</div></div><button class="btn ghost sm" onclick="showEmail('${o.id}')">View email</button></div>
+    <div class="enrolled"><b>You're now enrolled in:</b><br>${p.courses.map(c => `<span>${c}</span>`).join("")}</div>
+    <button class="btn ghost block" onclick="go('student-dashboard')">Go to dashboard</button>
+    ${S.wa.link ? `<button class="btn wa block" style="margin-top:10px" onclick="go('whatsapp')">💬 Join our WhatsApp group for updates</button>`
+      : `<div class="tiny" style="margin-top:12px">WhatsApp group isn't set up yet.</div>`}
+  </div>`;
+}
+function showEmail(orderId) {
+  const o = S.orders.find(x => x.id === orderId), p = pkgById(o.pkg) || { name: "(deleted package)", courses: [], duration: "lifetime" };
+  const pur = S.purchases.find(x => x.orderId === orderId);
+  openModal(dialog("Email preview", `
+    <div class="email">
+      <div class="meta"><b>From:</b> Edu Transform &lt;no-reply@your-lms-domain&gt;<br><b>To:</b> ${esc(o.email)}<br><b>Subject:</b> Payment received — your ${esc(p.name)} is active 🎉</div>
+      <div class="body">
+        <div class="banner grad"><b style="font-size:17px">You're in, ${esc(o.name.split(" ")[0])}!</b><div style="opacity:.9">Your package is active and your courses are unlocked.</div></div>
+        <table>
+          <tr><td>Package</td><td><b>${esc(p.name)}</b></td></tr>
+          <tr><td>Amount paid</td><td>${inr(o.amount)} via ${o.method}</td></tr>
+          <tr><td>Order ID</td><td><code>${o.id}</code></td></tr>
+          <tr><td>Date</td><td>${fmtDT(o.at)}</td></tr>
+          <tr><td>Access</td><td>${pur?.expires ? "until " + new Date(pur.expires).toLocaleDateString("en-IN") : "Lifetime"}</td></tr>
+          <tr><td>Courses</td><td>${p.courses.join(", ")}</td></tr>
+        </table>
+        <div style="height:14px"></div>
+        <span class="btn">Go to my dashboard</span>
+        ${S.wa.link ? `<p style="margin:16px 0 0">Join the learners' WhatsApp group: <a class="lnk">${esc(S.wa.link)}</a></p>` : ""}
+        <p class="tiny" style="margin-top:18px">This is your payment receipt. Questions? Just reply to this email.</p>
+      </div>
+    </div>`, `<button class="btn ghost" onclick="closeModal()">Close</button>`, true));
+}
+
+/* ============================== 6. WhatsApp ============================== */
+function viewWhatsApp() {
+  let pur = lastPurchase();
+  const p = pur && pkgById(pur.pkg);
+  if (!S.wa.link) return `<div class="card result"><h2>No WhatsApp group yet</h2><div class="muted">Admin can add the group link in Settings.</div></div>`;
+  if (!p) return `<div class="card empty">No purchase yet. <a class="lnk" onclick="go('pricing')">See packages</a></div>`;
+  return `
+  <div class="card result">
+    <div class="wa-head"></div><div class="wa-icon">💬</div>
+    <h1 style="font-size:28px">You're all set!</h1>
+    <div class="muted" style="margin-bottom:22px">Join the <b>Edu Transform learners</b> group on WhatsApp for announcements, live-session links and doubt support.</div>
+    <button class="btn wa block" style="padding:13px;font-size:15px" onclick="openWA(${p.id})">Open WhatsApp</button>
+    <div class="or">or</div>
+    <button class="btn ghost block" onclick="go('student-dashboard')">🏠 Go to dashboard</button>
+    <div class="tiny" style="margin-top:14px">The invite link is only shown to students who have paid for a package.</div>
+  </div>`;
+}
+function openWA(id) { const pur = S.purchases.find(x => x.pkg === id); if (pur) pur.joined = true; save(); toast("Would open " + S.wa.link + " in WhatsApp"); }
+
+function nudgeTrial(id) {
+  const t = S.trials.find(x => x.id === id), p = pkgById(t.pkg);
+  const msg = `Hi ${t.name.split(" ")[0]}, hope you enjoyed your free trial of ${p?.name || "our package"}! Keep your access for just ${inr(p?.offerPrice || 0)} (offer price): ${p ? pageUrl(p) : SITE}`;
+  t.nudgedAt = Date.now(); save(); render();
+  toast("Would open WhatsApp: wa.me/" + t.phone.replace(/\D/g, "") + " · " + msg.slice(0, 60) + "…");
+}
+
+/* ============================== Student dashboard ============================== */
+function viewStudentDashboard() {
+  const mine = S.purchases.map(x => ({ ...x, p: pkgById(x.pkg) })).filter(x => x.p);
+  const courses = [...new Set(mine.flatMap(x => x.p.courses))];
+  return `
+  <h1>My dashboard</h1><div class="muted" style="margin-bottom:18px">Your packages and the courses they unlock.</div>
+  <div class="stats">
+    <div class="card stat"><div class="tiny">Active packages</div><div class="v">${mine.length}</div></div>
+    <div class="card stat"><div class="tiny">Courses unlocked</div><div class="v">${courses.length}</div></div>
+    <div class="card stat"><div class="tiny">Upcoming exams</div><div class="v">2</div></div>
+    <div class="card stat"><div class="tiny">Certificates</div><div class="v">0</div></div>
+  </div>
+  <div class="card pad">
+    <div class="row between"><h2 style="margin:0">My purchases</h2><button class="btn sm" onclick="go('pricing')">Browse packages</button></div>
+    ${mine.length ? `<div class="table-scroll"><table style="margin-top:10px"><thead><tr><th>Package</th><th>Courses</th><th>Access</th><th>Receipt</th><th>WhatsApp</th></tr></thead><tbody>
+      ${mine.map(x => `<tr><td><b>${x.p.emoji} ${esc(x.p.name)}</b></td><td>${x.p.courses.join(", ")}</td>
+        <td>${x.trial ? `<span class="pill ${x.expires > Date.now() ? "ai" : "warn"}">🎁 Trial · ${x.expires > Date.now() ? "ends " : "ended "}${new Date(x.expires).toLocaleDateString("en-IN")}</span>` : `<span class="pill ok">${x.expires ? "until " + new Date(x.expires).toLocaleDateString("en-IN") : "Lifetime"}</span>`}</td>
+        <td>${x.trial ? `<a class="lnk" onclick="go('landing',{pkg:${x.p.id}});proceedToPay()">Upgrade · ${inr(x.p.offerPrice)}</a>` : `<a class="lnk" onclick="showEmail('${x.orderId}')">View email</a>`}</td>
+        <td>${S.wa.link ? `<a class="lnk" style="color:var(--ok)" onclick="openWA(${x.p.id});render()">${x.joined ? "Joined ✓" : "Join group"}</a>` : "—"}</td></tr>`).join("")}
+    </tbody></table></div>` : `<div class="empty">You haven't bought a package yet.<br><br><button class="btn" onclick="go('pricing')">See packages</button></div>`}
+  </div>`;
+}
+
+/* ============================== Utils ============================== */
+let tt;
+function toast(msg) { const t = document.getElementById("toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(tt); tt = setTimeout(() => t.classList.remove("show"), 2600); }
+document.getElementById("overlay").addEventListener("mousedown", e => { if (e.target.id === "overlay" && payState !== "processing") { closeModal(); render(); } });
+document.addEventListener("keydown", e => { if (e.key === "Escape" && payState !== "processing" && document.getElementById("overlay").classList.contains("show")) { closeModal(); render(); } });
+
+render();
+</script>
+</body>
+</html>

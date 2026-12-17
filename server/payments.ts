@@ -1,0 +1,350 @@
+/**
+ * Package checkout with Razorpay.
+ *
+ * Flow: student opens /checkout/:slug → signs up or logs in → POST /api/checkout/orders
+ * (server creates a Razorpay order at the package's DB price) → Razorpay Checkout pop-up →
+ * POST /api/checkout/orders/verify (signature + payment checked server-side) → order paid,
+ * courses unlocked → success page with the WhatsApp group link.
+ *
+ * Keys come from .env (RAZORPAY_KEY_ID / RAZORPAY_KEY_SECRET). Never trust prices or
+ * "success" from the browser.
+ */
+import type { Express, Request, Response, NextFunction } from "express";
+import { createHmac, timingSafeEqual } from "crypto";
+import { z } from "zod";
+import { and, asc, eq, inArray, ne, sql } from "drizzle-orm";
+import { db } from "./db";
+import { hashPassword } from "./auth";
+import { storage } from "./storage";
+import { courses, enrollments, orders, packageCourses, packages, type Package } from "@shared/schema";
+
+const RZP_API = "https://api.razorpay.com/v1";
+const CHECKOUT_TENANT_ID = Number(process.env.CHECKOUT_TENANT_ID || 1);
+
+function razorpayKeys() {
+  const keyId = process.env.RAZORPAY_KEY_ID;
+  const keySecret = process.env.RAZORPAY_KEY_SECRET;
+  if (!keyId || !keySecret) throw new HttpError(503, "Payments are not set up yet. Please try again later.");
+  return { keyId, keySecret };
+}
+
+class HttpError extends Error {
+  constructor(public status: number, message: string) {
+    super(message);
+  }
+}
+
+async function razorpay<T>(method: "GET" | "POST", path: string, body?: unknown): Promise<T> {
+  const { keyId, keySecret } = razorpayKeys();
+  const res = await fetch(`${RZP_API}${path}`, {
+    method,
+    headers: {
+      Authorization: "Basic " + Buffer.from(`${keyId}:${keySecret}`).toString("base64"),
+      ...(body ? { "Content-Type": "application/json" } : {}),
+    },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const json = (await res.json().catch(() => ({}))) as any;
+  if (!res.ok) {
+    console.error(`Razorpay ${method} ${path} failed:`, res.status, json?.error?.description || json);
+    throw new HttpError(502, "Could not reach the payment gateway. Please try again.");
+  }
+  return json as T;
+}
+
+function isOnSale(p: Package, now = new Date()) {
+  return p.isActive && (!p.publishStart || p.publishStart <= now) && (!p.publishEnd || p.publishEnd > now);
+}
+
+async function getPackageBySlug(slug: string) {
+  const [pkg] = await db
+    .select()
+    .from(packages)
+    .where(and(eq(packages.tenantId, CHECKOUT_TENANT_ID), eq(packages.slug, slug)));
+  return pkg;
+}
+
+async function getPackageCourses(packageId: number) {
+  return db
+    .select({ id: courses.id, title: courses.title })
+    .from(packageCourses)
+    .innerJoin(courses, eq(courses.id, packageCourses.courseId))
+    .where(eq(packageCourses.packageId, packageId))
+    .orderBy(asc(courses.id));
+}
+
+function publicPackage(p: Package, courseList: { id: number; title: string }[]) {
+  return {
+    slug: p.slug,
+    name: p.name,
+    description: p.description,
+    tier: p.tier,
+    price: p.pricePaise / 100,
+    originalPrice: p.originalPricePaise ? p.originalPricePaise / 100 : null,
+    currency: p.currency,
+    accessDays: p.accessDays,
+    features: p.features,
+    courses: courseList.map((c) => c.title),
+    onSale: isOnSale(p),
+  };
+}
+
+function requireUser(req: Request) {
+  if (!req.isAuthenticated() || !req.user) throw new HttpError(401, "Please log in to continue.");
+  return req.user;
+}
+
+const wrap =
+  (fn: (req: Request, res: Response) => Promise<unknown>) => (req: Request, res: Response, next: NextFunction) =>
+    fn(req, res).catch((err) => {
+      if (err instanceof HttpError) return res.status(err.status).json({ message: err.message });
+      if (err instanceof z.ZodError) return res.status(400).json({ message: err.errors[0]?.message || "Invalid input" });
+      next(err);
+    });
+
+const signupSchema = z.object({
+  firstName: z.string().trim().min(1, "Enter your first name").max(60),
+  lastName: z.string().trim().min(1, "Enter your last name").max(60),
+  email: z.string().trim().toLowerCase().email("Enter a valid email address"),
+  mobileNumber: z
+    .string()
+    .trim()
+    .regex(/^(\+?91)?[6-9]\d{9}$/, "Enter a valid 10-digit Indian mobile number"),
+  password: z.string().min(8, "Password must be at least 8 characters").max(100),
+});
+
+const verifySchema = z.object({
+  razorpay_order_id: z.string().min(1),
+  razorpay_payment_id: z.string().min(1),
+  razorpay_signature: z.string().min(1),
+});
+
+type RzpOrder = { id: string; amount: number; currency: string; status: string };
+type RzpPayment = { id: string; order_id: string; amount: number; currency: string; status: string; method?: string };
+
+/** Marks the order paid and unlocks its courses. Safe to call twice: only the first call does the work. */
+async function fulfilOrder(orderId: number, payment: RzpPayment) {
+  return db.transaction(async (tx) => {
+    const [order] = await tx
+      .update(orders)
+      .set({ status: "paid", razorpayPaymentId: payment.id, paymentMethod: payment.method ?? null, failureReason: null, paidAt: new Date(), updatedAt: new Date() })
+      .where(and(eq(orders.id, orderId), ne(orders.status, "paid")))
+      .returning();
+    if (!order) return false; // already fulfilled
+
+    const [pkg] = await tx.select().from(packages).where(eq(packages.id, order.packageId));
+    const expiresAt = pkg?.accessDays ? new Date(Date.now() + pkg.accessDays * 86_400_000) : null;
+    if (expiresAt) {
+      await tx.update(orders).set({ accessExpiresAt: expiresAt }).where(eq(orders.id, order.id));
+    }
+    const links = await tx.select({ courseId: packageCourses.courseId }).from(packageCourses).where(eq(packageCourses.packageId, order.packageId));
+    if (links.length) {
+      // Existing enrollment (progress kept): lifetime access stays lifetime; otherwise the later expiry wins.
+      await tx
+        .insert(enrollments)
+        .values(links.map((l) => ({ userId: order.userId, courseId: l.courseId, accessExpiresAt: expiresAt })))
+        .onConflictDoUpdate({
+          target: [enrollments.userId, enrollments.courseId],
+          set: {
+            accessExpiresAt: sql`case
+              when ${enrollments.accessExpiresAt} is null or excluded.access_expires_at is null then null
+              else greatest(${enrollments.accessExpiresAt}, excluded.access_expires_at) end`,
+          },
+        });
+    }
+    return true;
+  });
+}
+
+export function registerPaymentRoutes(app: Express) {
+  /** Public: packages for the landing page pop-up. */
+  app.get(
+    "/api/checkout/packages",
+    wrap(async (_req, res) => {
+      const rows = await db.select().from(packages).where(eq(packages.tenantId, CHECKOUT_TENANT_ID)).orderBy(asc(packages.sortOrder), asc(packages.id));
+      const onSale = rows.filter((p) => isOnSale(p));
+      const result = await Promise.all(onSale.map(async (p) => publicPackage(p, await getPackageCourses(p.id))));
+      res.json(result);
+    }),
+  );
+
+  /** Public: one package for the checkout page. */
+  app.get(
+    "/api/checkout/packages/:slug",
+    wrap(async (req, res) => {
+      const pkg = await getPackageBySlug(req.params.slug);
+      if (!pkg) throw new HttpError(404, "This package doesn't exist.");
+      res.json(publicPackage(pkg, await getPackageCourses(pkg.id)));
+    }),
+  );
+
+  /** Quick sign-up for buyers. Always creates a student; the email is the username. */
+  app.post(
+    "/api/checkout/register",
+    wrap(async (req, res) => {
+      if (req.isAuthenticated()) throw new HttpError(400, "You're already logged in.");
+      const data = signupSchema.parse(req.body);
+      if (await storage.getUserByUsername(data.email)) {
+        throw new HttpError(409, "An account with this email already exists. Please log in instead.");
+      }
+      const user = await storage.createUser({
+        username: data.email,
+        password: await hashPassword(data.password),
+        firstName: data.firstName,
+        lastName: data.lastName,
+        email: data.email,
+        mobileNumber: data.mobileNumber.replace(/^(\+?91)/, ""),
+        dateOfBirth: "",
+        educationLevel: "",
+        schoolCollege: "",
+        yearOfStudy: "",
+        role: "student",
+        tenantId: CHECKOUT_TENANT_ID,
+      });
+      const { password: _p, plainPassword: _pp, ...safeUser } = user;
+      await new Promise<void>((resolve, reject) => req.login(user, (err) => (err ? reject(err) : resolve())));
+      res.status(201).json(safeUser);
+    }),
+  );
+
+  /** Creates a Razorpay order at the package's current price. */
+  app.post(
+    "/api/checkout/orders",
+    wrap(async (req, res) => {
+      const user = requireUser(req);
+      const { slug } = z.object({ slug: z.string().min(1) }).parse(req.body);
+      const pkg = await getPackageBySlug(slug);
+      if (!pkg || !isOnSale(pkg)) throw new HttpError(404, "This package isn't available right now.");
+      if (user.tenantId !== pkg.tenantId) throw new HttpError(403, "This account can't buy this package.");
+
+      const [active] = await db
+        .select({ id: orders.id })
+        .from(orders)
+        .where(
+          and(
+            eq(orders.userId, user.id),
+            eq(orders.packageId, pkg.id),
+            eq(orders.status, "paid"),
+            sql`(${orders.accessExpiresAt} is null or ${orders.accessExpiresAt} > now())`,
+          ),
+        );
+      if (active) throw new HttpError(409, "You already have access to this package.");
+
+      const rzpOrder = await razorpay<RzpOrder>("POST", "/orders", {
+        amount: pkg.pricePaise,
+        currency: pkg.currency,
+        receipt: `p${pkg.id}-u${user.id}-${Date.now()}`.slice(0, 40),
+        notes: { package: pkg.slug, user_id: String(user.id) },
+      });
+
+      const [order] = await db
+        .insert(orders)
+        .values({
+          tenantId: pkg.tenantId,
+          userId: user.id,
+          packageId: pkg.id,
+          packageName: pkg.name,
+          amountPaise: pkg.pricePaise,
+          currency: pkg.currency,
+          razorpayOrderId: rzpOrder.id,
+        })
+        .returning();
+
+      res.status(201).json({
+        orderId: order.id,
+        razorpayOrderId: rzpOrder.id,
+        keyId: razorpayKeys().keyId,
+        amount: order.amountPaise,
+        currency: order.currency,
+        packageName: pkg.name,
+        // Razorpay only accepts the prefilled number with its country code.
+        prefill: {
+          name: `${user.firstName} ${user.lastName}`.trim(),
+          email: user.email,
+          contact: /^[6-9]\d{9}$/.test(user.mobileNumber ?? "") ? `+91${user.mobileNumber}` : user.mobileNumber,
+        },
+      });
+    }),
+  );
+
+  /** Confirms a payment: checks Razorpay's signature, then the payment itself, then unlocks the courses. */
+  app.post(
+    "/api/checkout/orders/verify",
+    wrap(async (req, res) => {
+      const user = requireUser(req);
+      const body = verifySchema.parse(req.body);
+      const [order] = await db
+        .select()
+        .from(orders)
+        .where(and(eq(orders.razorpayOrderId, body.razorpay_order_id), eq(orders.userId, user.id)));
+      if (!order) throw new HttpError(404, "Order not found.");
+      if (order.status === "paid") return res.json({ orderId: order.id, status: "paid" });
+
+      const expected = createHmac("sha256", razorpayKeys().keySecret)
+        .update(`${body.razorpay_order_id}|${body.razorpay_payment_id}`)
+        .digest("hex");
+      const given = Buffer.from(body.razorpay_signature);
+      if (given.length !== expected.length || !timingSafeEqual(given, Buffer.from(expected))) {
+        throw new HttpError(400, "We couldn't confirm this payment. If money was deducted, contact us.");
+      }
+
+      let payment = await razorpay<RzpPayment>("GET", `/payments/${encodeURIComponent(body.razorpay_payment_id)}`);
+      if (payment.order_id !== order.razorpayOrderId || payment.amount !== order.amountPaise || payment.currency !== order.currency) {
+        throw new HttpError(400, "Payment details don't match this order. Please contact us.");
+      }
+      if (payment.status === "authorized") {
+        payment = await razorpay<RzpPayment>("POST", `/payments/${encodeURIComponent(payment.id)}/capture`, {
+          amount: order.amountPaise,
+          currency: order.currency,
+        });
+      }
+      if (payment.status !== "captured") {
+        throw new HttpError(400, "Payment isn't complete yet. If money was deducted, contact us.");
+      }
+
+      await fulfilOrder(order.id, payment);
+      res.json({ orderId: order.id, status: "paid" });
+    }),
+  );
+
+  /** Records a failed attempt (shown to admins later). A retry on the same order can still succeed. */
+  app.post(
+    "/api/checkout/orders/failed",
+    wrap(async (req, res) => {
+      const user = requireUser(req);
+      const body = z
+        .object({ razorpay_order_id: z.string().min(1), reason: z.string().max(300).optional(), razorpay_payment_id: z.string().optional() })
+        .parse(req.body);
+      await db
+        .update(orders)
+        .set({ status: "failed", failureReason: body.reason ?? "Payment failed", updatedAt: new Date() })
+        .where(and(eq(orders.razorpayOrderId, body.razorpay_order_id), eq(orders.userId, user.id), inArray(orders.status, ["created", "failed"])));
+      res.json({ ok: true });
+    }),
+  );
+
+  /** Order details for the success page. The WhatsApp link is only given for paid orders. */
+  app.get(
+    "/api/checkout/orders/:id",
+    wrap(async (req, res) => {
+      const user = requireUser(req);
+      const id = Number(req.params.id);
+      if (!Number.isInteger(id)) throw new HttpError(400, "Invalid order.");
+      const [order] = await db.select().from(orders).where(and(eq(orders.id, id), eq(orders.userId, user.id)));
+      if (!order) throw new HttpError(404, "Order not found.");
+      const paid = order.status === "paid";
+      res.json({
+        id: order.id,
+        status: order.status,
+        packageName: order.packageName,
+        amount: order.amountPaise / 100,
+        currency: order.currency,
+        paymentId: order.razorpayPaymentId,
+        paidAt: order.paidAt,
+        accessExpiresAt: order.accessExpiresAt,
+        courses: paid ? await getPackageCourses(order.packageId) : [],
+        whatsappLink: paid ? process.env.WHATSAPP_GROUP_LINK || null : null,
+      });
+    }),
+  );
+}

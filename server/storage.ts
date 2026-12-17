@@ -397,10 +397,19 @@ export class DatabaseStorage implements IStorage {
     return enrollment;
   }
   
+  /** Active enrollments only: package access past its expiry date is left out. */
   async getEnrollmentsByUser(userId: number): Promise<Enrollment[]> {
-    return await db.select().from(enrollments).where(eq(enrollments.userId, userId));
+    return await db
+      .select()
+      .from(enrollments)
+      .where(
+        and(
+          eq(enrollments.userId, userId),
+          sql`(${enrollments.accessExpiresAt} is null or ${enrollments.accessExpiresAt} > now())`
+        )
+      );
   }
-  
+
   async getEnrollmentsByCourse(courseId: number): Promise<Enrollment[]> {
     return await db.select().from(enrollments).where(eq(enrollments.courseId, courseId));
   }
@@ -437,6 +446,15 @@ export class DatabaseStorage implements IStorage {
       .limit(1);
 
     if (existing[0]) {
+      // An admin assigning a course whose paid access has run out gives it back without a time limit.
+      if (existing[0].accessExpiresAt && existing[0].accessExpiresAt <= new Date()) {
+        const [renewed] = await db
+          .update(enrollments)
+          .set({ accessExpiresAt: null })
+          .where(eq(enrollments.id, existing[0].id))
+          .returning();
+        return renewed;
+      }
       return existing[0];
     }
 
