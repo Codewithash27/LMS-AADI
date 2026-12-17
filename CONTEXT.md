@@ -18,10 +18,10 @@ Read this first in a new session. Append a dated entry under **Log** after each 
 
 ## Status
 - Done and tested: package APIs, validation, 401/404/400 checks, forged signature rejected, expiry hide/403, full test payment via netbanking (order paid, course enrolled with 30-day expiry).
-- Nothing committed yet.
+- Committed on branch `feature/razorpay-checkout` (7184bb6), not merged to main or pushed.
 
 ## Next steps (in order)
-1. Commit the checkout work.
+1. Merge `feature/razorpay-checkout` into main (or open a PR) and push.
 2. Razorpay webhook (`payment.captured` / `order.paid`) so access unlocks even if the buyer closes the tab before verify. Needs a public URL (ngrok) to test.
 3. Admin page: list orders (paid/failed), manage packages (price, courses, active, publish dates).
 4. Replace sample packages/placeholder courses with real ones; set real `WHATSAPP_GROUP_LINK`.
@@ -34,3 +34,4 @@ Read this first in a new session. Append a dated entry under **Log** after each 
 
 ## Log
 - 2026-12-17: Reviewed checkout code; added enrollment access expiry + migration; fixed Razorpay phone prefill (+91); tested API and a full test-mode netbanking payment end to end. Wrote this file.
+- 2026-12-17: Committed checkout work as 7184bb6 on feature/razorpay-checkout.
