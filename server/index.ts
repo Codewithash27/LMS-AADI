@@ -4,7 +4,13 @@ import { setupVite, serveStatic, log } from "./vite";
 
 const app = express();
 // Configure express with higher limits for routes that include images
-app.use(express.json({ limit: '10mb' }));
+// rawBody is kept only for the Razorpay webhook, whose signature is computed over the exact bytes sent.
+app.use(express.json({
+  limit: '10mb',
+  verify: (req, _res, buf) => {
+    if (req.url?.startsWith('/api/payments/razorpay-webhook')) (req as any).rawBody = Buffer.from(buf);
+  },
+}));
 // Additional specific limit for image routes
 app.use('/api/ai/chat', express.json({ limit: '20mb' }));
 app.use('/api/ai/image-analysis', express.json({ limit: '20mb' }));

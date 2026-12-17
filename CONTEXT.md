@@ -23,12 +23,23 @@ Read this first in a new session. Append a dated entry under **Log** after each 
 - Checkout work merged into local main (12db57c). Not pushed to origin (colleague repo Codewithash27/LMS-AADI).
 
 ## Next steps (in order)
-1. Commit the admin page. Push / PR only when the user says so (origin is a colleague's repo).
-2. Razorpay webhook (`payment.captured` / `order.paid`) so access unlocks even if the buyer closes the tab before verify. Needs a public URL (ngrok) to test.
+1. Webhook done and tested (commit pending). Push / PR only when the user says so (origin is a colleague's repo).
+2. Go-live checklist: colleague merges + deploys; run 3 migration scripts on live DB; Razorpay account already exists (check Live Mode keys + website domain registered); live keys + live webhook on server .env only; ₹1 real test then refund.
 3. Replace sample packages/placeholder courses with real ones; set real `WHATSAPP_GROUP_LINK`.
 4. Landing page "Buy" buttons → `/checkout/<slug>` (packages list API: `GET /api/checkout/packages`).
 5. Show students their access end date on My Courses, with a renew link.
 6. Before going live: switch to `rzp_live_` keys in production `.env` only.
+
+## Razorpay webhook (built 2026-12-17)
+- Endpoint: `POST /api/payments/razorpay-webhook` (server/payments.ts, `handleWebhookEvent`). Signature checked with `RAZORPAY_WEBHOOK_SECRET` (in .env; local test value already generated) over the raw body (`server/index.ts` keeps rawBody only for this path).
+- Events used: `payment.captured`, `order.paid` -> mark paid + unlock; `payment.authorized` -> capture then unlock (if auto-capture off); `payment.failed` -> mark failed; `refund.processed` -> full refund marks order refunded and expires access (unless another paid order covers the course); partial refund keeps access. Everything idempotent.
+- Tested locally with signed fake events (11 checks) AND with real Razorpay test-mode events via ngrok on 2026-12-17: tab closed before success -> order 14 Paid by webhook; dashboard full refund -> Refunded + access locked (refund.processed arrives ~30s after refund). Razorpay test webhook currently points at a temporary ngrok URL (changes each ngrok restart; update it in dashboard).
+- Setup to test for real (test mode):
+  1. Install ngrok (`winget install ngrok.ngrok`), sign up free at ngrok.com, run `ngrok config add-authtoken <token>`.
+  2. With server on 5001: `ngrok http 5001` -> copy the https forwarding URL.
+  3. Razorpay dashboard, Test Mode ON -> Account & Settings -> Webhooks -> Add: URL `<ngrok-url>/api/payments/razorpay-webhook`, secret = RAZORPAY_WEBHOOK_SECRET from .env, events: payment.authorized, payment.captured, payment.failed, order.paid, refund.processed.
+  4. Pay with UPI `success@razorpay`, close tab before success page -> order should still become Paid. Refund it in dashboard -> order Refunded, course gone.
+- Live later: add a second webhook in Live Mode pointing to the real https domain, with its own secret in the live server's .env.
 
 ## Known quirks
 - `enrolled_at` (DB `now()`) and JS-set timestamps (`paid_at`) differ by the timezone offset (timestamps without time zone). Pre-existing app-wide. Visible in admin Orders: unpaid orders' times (from `created_at`) show ~5.5 h ahead; paid times are correct.
@@ -41,3 +52,5 @@ Read this first in a new session. Append a dated entry under **Log** after each 
 - 2026-12-17: Built admin Packages & Orders page + admin API; added scripts/seed-test-admin.ts; tested API (11 checks) and UI. Uncommitted.
 - 2026-12-17: Added packages.video_hours + course_duration_days (migration run), required-field validation, 250-word description limit, renamed Orders→Transactions with month filter. Tested API (7 checks) + UI. Uncommitted.
 - 2026-12-17: Package form now picks ONE course from a dropdown (was checkboxes); API courseIds→courseId. Tested API (no/bad course rejected, create/update) + UI. Uncommitted.
+- 2026-12-17: Committed admin page (a56389d). Built Razorpay webhook (paid/failed/refund), tested with signed local events. Uncommitted. Next: user sets up ngrok + test-mode webhook to test with real events.
+- 2026-12-17: Real test-mode webhook test passed (paid with tab closed; refund locks access).

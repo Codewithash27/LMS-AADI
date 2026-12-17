@@ -225,7 +225,94 @@ const verifySchema = z.object({
 });
 
 type RzpOrder = { id: string; amount: number; currency: string; status: string };
-type RzpPayment = { id: string; order_id: string; amount: number; currency: string; status: string; method?: string };
+type RzpPayment = {
+  id: string;
+  order_id: string;
+  amount: number;
+  currency: string;
+  status: string;
+  method?: string;
+  amount_refunded?: number;
+  refund_status?: string | null;
+  error_description?: string | null;
+};
+
+/**
+ * Takes access away after a full refund. A course stays open only if another paid order still covers it;
+ * progress is kept (the enrollment is expired, not deleted), so buying again restores everything.
+ */
+async function refundOrder(order: typeof orders.$inferSelect) {
+  return db.transaction(async (tx) => {
+    const [done] = await tx
+      .update(orders)
+      .set({ status: "refunded", updatedAt: new Date() })
+      .where(and(eq(orders.id, order.id), eq(orders.status, "paid")))
+      .returning({ id: orders.id });
+    if (!done) return false; // already refunded, or never paid
+
+    const links = await tx.select({ courseId: packageCourses.courseId }).from(packageCourses).where(eq(packageCourses.packageId, order.packageId));
+    for (const { courseId } of links) {
+      // Other paid orders by this buyer that include the same course.
+      const [cover] = await tx
+        .select({
+          lifetime: sql<boolean>`bool_or(${orders.accessExpiresAt} is null)`,
+          latest: sql<Date | null>`max(${orders.accessExpiresAt})`,
+        })
+        .from(orders)
+        .innerJoin(packageCourses, eq(packageCourses.packageId, orders.packageId))
+        .where(and(eq(orders.userId, order.userId), eq(orders.status, "paid"), eq(packageCourses.courseId, courseId)));
+      const stillCovered = cover?.lifetime || (cover?.latest && new Date(cover.latest) > new Date());
+      await tx
+        .update(enrollments)
+        .set({ accessExpiresAt: stillCovered ? (cover!.lifetime ? null : new Date(cover!.latest!)) : sql`now()` })
+        .where(and(eq(enrollments.userId, order.userId), eq(enrollments.courseId, courseId)));
+    }
+    return true;
+  });
+}
+
+/** Handles one signed Razorpay webhook event. Every branch is safe to repeat: Razorpay retries until it gets a 2xx. */
+async function handleWebhookEvent(event: string, payload: any): Promise<string> {
+  const payment: RzpPayment | undefined = payload?.payment?.entity;
+  if (!payment?.order_id) return "ignored: no payment";
+  const [order] = await db.select().from(orders).where(eq(orders.razorpayOrderId, payment.order_id));
+  if (!order) return "ignored: order not from this LMS";
+  if (payment.amount !== order.amountPaise || payment.currency !== order.currency) {
+    console.error(`Razorpay webhook ${event}: amount mismatch on order ${order.id}`);
+    return "ignored: amount mismatch";
+  }
+
+  switch (event) {
+    case "payment.authorized": {
+      // Only reached when the buyer left before /verify ran and auto-capture is off.
+      if (order.status === "paid") return "already paid";
+      let p = payment;
+      try {
+        p = await razorpay<RzpPayment>("POST", `/payments/${encodeURIComponent(payment.id)}/capture`, { amount: order.amountPaise, currency: order.currency });
+      } catch {
+        p = await razorpay<RzpPayment>("GET", `/payments/${encodeURIComponent(payment.id)}`); // may already be captured
+      }
+      if (p.status !== "captured") return `not captured (${p.status})`;
+      return (await fulfilOrder(order.id, p)) ? "paid" : "already paid";
+    }
+    case "payment.captured":
+    case "order.paid":
+      return (await fulfilOrder(order.id, payment)) ? "paid" : "already paid";
+    case "payment.failed":
+      await db
+        .update(orders)
+        .set({ status: "failed", failureReason: payment.error_description || "Payment failed", updatedAt: new Date() })
+        .where(and(eq(orders.id, order.id), inArray(orders.status, ["created", "failed"])));
+      return "failed";
+    case "refund.processed": {
+      const fullyRefunded = payment.refund_status === "full" || (payment.amount_refunded ?? 0) >= payment.amount;
+      if (!fullyRefunded) return "partial refund: access kept";
+      return (await refundOrder(order)) ? "refunded" : "already refunded";
+    }
+    default:
+      return "ignored: event not used";
+  }
+}
 
 /** Marks the order paid and unlocks its courses. Safe to call twice: only the first call does the work. */
 async function fulfilOrder(orderId: number, payment: RzpPayment) {
@@ -411,6 +498,29 @@ export function registerPaymentRoutes(app: Express) {
       res.json({ orderId: order.id, status: "paid" });
     }),
   );
+
+  /**
+   * Razorpay → LMS server-to-server events. Covers a buyer closing the tab right after paying, and refunds
+   * made in the Razorpay dashboard. Set it up in Dashboard → Settings → Webhooks with RAZORPAY_WEBHOOK_SECRET.
+   */
+  app.post("/api/payments/razorpay-webhook", async (req, res) => {
+    const secret = process.env.RAZORPAY_WEBHOOK_SECRET;
+    if (!secret) return res.status(503).json({ message: "Webhook not configured" });
+    const raw: Buffer | undefined = (req as any).rawBody;
+    const given = Buffer.from(String(req.headers["x-razorpay-signature"] || ""));
+    const expected = Buffer.from(createHmac("sha256", secret).update(raw ?? "").digest("hex"));
+    if (!raw || given.length !== expected.length || !timingSafeEqual(given, expected)) {
+      return res.status(400).json({ message: "Invalid signature" });
+    }
+    try {
+      const result = await handleWebhookEvent(String(req.body?.event || ""), req.body?.payload);
+      console.log(`Razorpay webhook ${req.body?.event}: ${result}`);
+      res.json({ ok: true, result });
+    } catch (err) {
+      console.error("Razorpay webhook failed:", err);
+      res.status(500).json({ message: "Retry later" }); // Razorpay retries on non-2xx
+    }
+  });
 
   /** Records a failed attempt (shown to admins later). A retry on the same order can still succeed. */
   app.post(
