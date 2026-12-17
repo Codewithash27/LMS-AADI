@@ -12,26 +12,32 @@ Read this first in a new session. Append a dated entry under **Log** after each 
 - Flow: `/checkout/:slug` → sign up / log in → `POST /api/checkout/orders` (price from DB) → Razorpay pop-up → `POST /api/checkout/orders/verify` (signature + payment fetched server-side, auto-capture) → order `paid`, courses enrolled → `/checkout/success/:id` with WhatsApp link.
 - Files: `server/payments.ts`, `client/src/pages/checkout.tsx`, schema tables `packages`, `package_courses`, `orders`; routes wired in `server/routes.ts` + `client/src/App.tsx`.
 - Access expiry: `enrollments.access_expires_at` (null = no expiry, e.g. admin-assigned). `storage.getEnrollmentsByUser` hides expired. Re-buying extends expiry and keeps progress. Admin re-assigning an expired course clears the expiry.
-- Scripts: `npx tsx scripts/seed-packages.ts` (5 sample packages + placeholder courses), `npx tsx scripts/migrate-enrollment-expiry.ts` (adds the column; both already run locally).
+- Scripts: `npx tsx scripts/seed-packages.ts` (5 sample packages + placeholder courses), `npx tsx scripts/migrate-enrollment-expiry.ts` and `npx tsx scripts/migrate-package-details.ts` (add columns; all already run locally, must run on any other DB).
 - Test buyer login is in the header comment of `scripts/seed-packages.ts`; its mobile was changed to `9000090000` (Razorpay rejects `9876543210`).
 - Testing payments: Test Mode QR can't be paid by real UPI apps. Use Netbanking → any bank → **Success** in the pop-up, or UPI ID `success@razorpay`.
 
 ## Status
 - Done and tested: package APIs, validation, 401/404/400 checks, forged signature rejected, expiry hide/403, full test payment via netbanking (order paid, course enrolled with 30-day expiry).
-- Committed on branch `feature/razorpay-checkout` (7184bb6), not merged to main or pushed.
+- Admin page **Packages & Transactions** at `/admin/packages` (sidebar link): `client/src/pages/admin/packages.tsx`. Packages tab: list with status/sales, create/edit dialog (price in ₹, original price, access days, sale dates, highlights, courses, on/off), copy/open checkout link. One package = one course (agreed with colleague): form starts with a Course dropdown that fills name/link/description; API takes `courseId` (single), admin list returns `courseId`; `package_courses` table kept (one row). Courses themselves are created in Academics → Courses (colleague's feature). Required fields: course, name, link, price, original price (> price), video hours, course duration days. Description max 250 words (counter in form, enforced by API). Sale start/end = window when buyers can pay. Transactions tab (was Orders): month + status filter, search, paid totals for selected month. Video hours + course days also shown on checkout page. API in `server/payments.ts`: `GET/POST /api/admin/packages`, `PUT /api/admin/packages/:id`, `GET /api/admin/orders` (admin only, own tenant). No delete: switch a package off instead. Tested (API + browser). Not committed yet.
+- Local test admin: `npx tsx scripts/seed-test-admin.ts` (login in its header). Local only.
+- Checkout work merged into local main (12db57c). Not pushed to origin (colleague repo Codewithash27/LMS-AADI).
 
 ## Next steps (in order)
-1. Merge `feature/razorpay-checkout` into main (or open a PR) and push.
+1. Commit the admin page. Push / PR only when the user says so (origin is a colleague's repo).
 2. Razorpay webhook (`payment.captured` / `order.paid`) so access unlocks even if the buyer closes the tab before verify. Needs a public URL (ngrok) to test.
-3. Admin page: list orders (paid/failed), manage packages (price, courses, active, publish dates).
-4. Replace sample packages/placeholder courses with real ones; set real `WHATSAPP_GROUP_LINK`.
-5. Landing page "Buy" buttons → `/checkout/<slug>` (packages list API: `GET /api/checkout/packages`).
+3. Replace sample packages/placeholder courses with real ones; set real `WHATSAPP_GROUP_LINK`.
+4. Landing page "Buy" buttons → `/checkout/<slug>` (packages list API: `GET /api/checkout/packages`).
+5. Show students their access end date on My Courses, with a renew link.
 6. Before going live: switch to `rzp_live_` keys in production `.env` only.
 
 ## Known quirks
-- `enrolled_at` (DB `now()`) and JS-set timestamps (`paid_at`) differ by the timezone offset (timestamps without time zone). Pre-existing app-wide; harmless for now.
+- `enrolled_at` (DB `now()`) and JS-set timestamps (`paid_at`) differ by the timezone offset (timestamps without time zone). Pre-existing app-wide. Visible in admin Orders: unpaid orders' times (from `created_at`) show ~5.5 h ahead; paid times are correct.
 - Another chat's server may hold port 5000; use 5001.
 
 ## Log
 - 2026-12-17: Reviewed checkout code; added enrollment access expiry + migration; fixed Razorpay phone prefill (+91); tested API and a full test-mode netbanking payment end to end. Wrote this file.
 - 2026-12-17: Committed checkout work as 7184bb6 on feature/razorpay-checkout.
+- 2026-12-17: Fast-forwarded local main to 12db57c. Not pushed.
+- 2026-12-17: Built admin Packages & Orders page + admin API; added scripts/seed-test-admin.ts; tested API (11 checks) and UI. Uncommitted.
+- 2026-12-17: Added packages.video_hours + course_duration_days (migration run), required-field validation, 250-word description limit, renamed Orders→Transactions with month filter. Tested API (7 checks) + UI. Uncommitted.
+- 2026-12-17: Package form now picks ONE course from a dropdown (was checkboxes); API courseIds→courseId. Tested API (no/bad course rejected, create/update) + UI. Uncommitted.

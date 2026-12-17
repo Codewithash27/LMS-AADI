@@ -23,6 +23,7 @@ import AdminReports from "@/pages/admin/reports";
 import AdminProfile from "@/pages/admin/profile";
 import AdminGrading from "@/pages/admin/grading";
 import AdminThemeStudio from "@/pages/admin/theme-studio";
+import AdminPackages from "@/pages/admin/packages";
 import { ThemeProvider } from "@/theme";
 
 // Student Pages
@@ -54,6 +55,7 @@ function Router() {
       <ProtectedRoute path="/admin/students/:id" component={AdminStudentDetails} roles={["admin", "superadmin"]} />
       <ProtectedRoute path="/admin/batches" component={AdminBatches} roles={["admin", "superadmin"]} />
       <ProtectedRoute path="/admin/batches/:id" component={AdminBatchDetails} roles={["admin", "superadmin"]} />
+      <ProtectedRoute path="/admin/packages" component={AdminPackages} roles={["admin", "superadmin"]} />
       <ProtectedRoute path="/admin/reports" component={AdminReports} roles={["admin", "superadmin"]} />
       <ProtectedRoute path="/admin/grading" component={AdminGrading} roles={["admin", "superadmin"]} />
       <ProtectedRoute path="/admin/theme-studio" component={AdminThemeStudio} roles={["admin", "superadmin"]} />

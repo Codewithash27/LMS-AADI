@@ -12,11 +12,11 @@
 import type { Express, Request, Response, NextFunction } from "express";
 import { createHmac, timingSafeEqual } from "crypto";
 import { z } from "zod";
-import { and, asc, eq, inArray, ne, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, ne, sql } from "drizzle-orm";
 import { db } from "./db";
 import { hashPassword } from "./auth";
 import { storage } from "./storage";
-import { courses, enrollments, orders, packageCourses, packages, type Package } from "@shared/schema";
+import { courses, enrollments, orders, packageCourses, packages, users, type Package } from "@shared/schema";
 
 const RZP_API = "https://api.razorpay.com/v1";
 const CHECKOUT_TENANT_ID = Number(process.env.CHECKOUT_TENANT_ID || 1);
@@ -83,6 +83,8 @@ function publicPackage(p: Package, courseList: { id: number; title: string }[]) 
     originalPrice: p.originalPricePaise ? p.originalPricePaise / 100 : null,
     currency: p.currency,
     accessDays: p.accessDays,
+    videoHours: p.videoHours,
+    courseDurationDays: p.courseDurationDays,
     features: p.features,
     courses: courseList.map((c) => c.title),
     onSale: isOnSale(p),
@@ -112,6 +114,109 @@ const signupSchema = z.object({
     .regex(/^(\+?91)?[6-9]\d{9}$/, "Enter a valid 10-digit Indian mobile number"),
   password: z.string().min(8, "Password must be at least 8 characters").max(100),
 });
+
+function requireAdmin(req: Request) {
+  const user = requireUser(req);
+  if (user.role !== "admin" && user.role !== "superadmin") throw new HttpError(403, "Admin access required.");
+  return user;
+}
+
+const optionalDate = z
+  .union([z.string(), z.null()])
+  .optional()
+  .transform((v, ctx) => {
+    if (!v) return null;
+    const d = new Date(v);
+    if (Number.isNaN(d.getTime())) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Invalid date" });
+      return z.NEVER;
+    }
+    return d;
+  });
+
+/** Admin form input. Prices are in rupees here and stored in paise. */
+const DESCRIPTION_MAX_WORDS = 250;
+const wordCount = (s: string) => (s.trim() ? s.trim().split(/\s+/).length : 0);
+
+const adminPackageSchema = z
+  .object({
+    name: z.string().trim().min(1, "Enter a name").max(120),
+    slug: z.string().trim().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "Link name: lowercase letters, numbers and dashes only"),
+    description: z
+      .string()
+      .trim()
+      .max(3000)
+      .refine((d) => wordCount(d) <= DESCRIPTION_MAX_WORDS, `Description can be at most ${DESCRIPTION_MAX_WORDS} words`)
+      .nullable()
+      .optional(),
+    price: z.number({ required_error: "Enter the price" }).positive("Price must be more than 0").max(10_000_000),
+    originalPrice: z.number({ required_error: "Enter the original price" }).positive("Original price must be more than 0").max(10_000_000),
+    videoHours: z.number({ required_error: "Enter the hours of videos" }).positive("Hours of videos must be more than 0").max(10_000),
+    courseDurationDays: z
+      .number({ required_error: "Enter the course duration" })
+      .int("Course duration must be whole days")
+      .positive("Course duration must be 1 day or more")
+      .max(3650),
+    accessDays: z.number().int().positive("Access days must be 1 or more").max(3650).nullable().optional(),
+    features: z.array(z.string().trim().min(1).max(60)).max(12).default([]),
+    courseId: z.number({ required_error: "Pick a course" }).int().positive("Pick a course"),
+    isActive: z.boolean().default(true),
+    publishStart: optionalDate,
+    publishEnd: optionalDate,
+    sortOrder: z.number().int().min(0).max(1000).default(0),
+  })
+  .refine((p) => p.originalPrice > p.price, { message: "Original price must be higher than the price", path: ["originalPrice"] })
+  .refine((p) => !p.publishStart || !p.publishEnd || p.publishEnd > p.publishStart, { message: "Sale end must be after sale start", path: ["publishEnd"] });
+
+async function savePackage(tenantId: number, body: unknown, id?: number) {
+  const data = adminPackageSchema.parse(body);
+  const valid = await db
+    .select({ id: courses.id })
+    .from(courses)
+    .where(and(eq(courses.tenantId, tenantId), eq(courses.id, data.courseId)));
+  if (valid.length === 0) throw new HttpError(400, "That course doesn't exist.");
+
+  const [clash] = await db
+    .select({ id: packages.id })
+    .from(packages)
+    .where(and(eq(packages.tenantId, tenantId), eq(packages.slug, data.slug), id ? ne(packages.id, id) : undefined));
+  if (clash) throw new HttpError(409, "Another package already uses this link name.");
+
+  const values = {
+    name: data.name,
+    slug: data.slug,
+    description: data.description || null,
+    pricePaise: Math.round(data.price * 100),
+    originalPricePaise: Math.round(data.originalPrice * 100),
+    accessDays: data.accessDays ?? null,
+    videoHours: data.videoHours,
+    courseDurationDays: data.courseDurationDays,
+    features: data.features,
+    isActive: data.isActive,
+    publishStart: data.publishStart,
+    publishEnd: data.publishEnd,
+    sortOrder: data.sortOrder,
+    updatedAt: new Date(),
+  };
+
+  return db.transaction(async (tx) => {
+    let pkgId = id;
+    if (pkgId) {
+      const [row] = await tx
+        .update(packages)
+        .set(values)
+        .where(and(eq(packages.id, pkgId), eq(packages.tenantId, tenantId)))
+        .returning({ id: packages.id });
+      if (!row) throw new HttpError(404, "Package not found.");
+      await tx.delete(packageCourses).where(eq(packageCourses.packageId, pkgId));
+    } else {
+      const [row] = await tx.insert(packages).values({ ...values, tenantId }).returning({ id: packages.id });
+      pkgId = row.id;
+    }
+    await tx.insert(packageCourses).values({ packageId: pkgId!, courseId: data.courseId });
+    return pkgId;
+  });
+}
 
 const verifySchema = z.object({
   razorpay_order_id: z.string().min(1),
@@ -320,6 +425,104 @@ export function registerPaymentRoutes(app: Express) {
         .set({ status: "failed", failureReason: body.reason ?? "Payment failed", updatedAt: new Date() })
         .where(and(eq(orders.razorpayOrderId, body.razorpay_order_id), eq(orders.userId, user.id), inArray(orders.status, ["created", "failed"])));
       res.json({ ok: true });
+    }),
+  );
+
+  // ---------------------------------------------------------------- Admin
+
+  /** All packages of the admin's tenant, with their courses and sales figures. */
+  app.get(
+    "/api/admin/packages",
+    wrap(async (req, res) => {
+      const admin = requireAdmin(req);
+      const rows = await db.select().from(packages).where(eq(packages.tenantId, admin.tenantId)).orderBy(asc(packages.sortOrder), asc(packages.id));
+      const links = rows.length
+        ? await db.select().from(packageCourses).where(inArray(packageCourses.packageId, rows.map((p) => p.id)))
+        : [];
+      const sales = await db
+        .select({
+          packageId: orders.packageId,
+          count: sql<number>`cast(count(*) as int)`,
+          revenue: sql<number>`cast(coalesce(sum(${orders.amountPaise}), 0) as int)`,
+        })
+        .from(orders)
+        .where(and(eq(orders.tenantId, admin.tenantId), eq(orders.status, "paid")))
+        .groupBy(orders.packageId);
+      res.json(
+        rows.map((p) => {
+          const s = sales.find((x) => x.packageId === p.id);
+          return {
+            id: p.id,
+            name: p.name,
+            slug: p.slug,
+            description: p.description,
+            price: p.pricePaise / 100,
+            originalPrice: p.originalPricePaise ? p.originalPricePaise / 100 : null,
+            accessDays: p.accessDays,
+            videoHours: p.videoHours,
+            courseDurationDays: p.courseDurationDays,
+            features: p.features,
+            isActive: p.isActive,
+            publishStart: p.publishStart,
+            publishEnd: p.publishEnd,
+            sortOrder: p.sortOrder,
+            onSale: isOnSale(p),
+            courseId: links.find((l) => l.packageId === p.id)?.courseId ?? null,
+            paidOrders: s?.count ?? 0,
+            revenue: (s?.revenue ?? 0) / 100,
+          };
+        }),
+      );
+    }),
+  );
+
+  app.post(
+    "/api/admin/packages",
+    wrap(async (req, res) => {
+      const admin = requireAdmin(req);
+      res.status(201).json({ id: await savePackage(admin.tenantId, req.body) });
+    }),
+  );
+
+  app.put(
+    "/api/admin/packages/:id",
+    wrap(async (req, res) => {
+      const admin = requireAdmin(req);
+      const id = Number(req.params.id);
+      if (!Number.isInteger(id)) throw new HttpError(400, "Invalid package.");
+      res.json({ id: await savePackage(admin.tenantId, req.body, id) });
+    }),
+  );
+
+  /** Orders of the admin's tenant, newest first, with the buyer's name and contact. */
+  app.get(
+    "/api/admin/orders",
+    wrap(async (req, res) => {
+      const admin = requireAdmin(req);
+      const rows = await db
+        .select({
+          id: orders.id,
+          status: orders.status,
+          packageName: orders.packageName,
+          amountPaise: orders.amountPaise,
+          paymentMethod: orders.paymentMethod,
+          razorpayPaymentId: orders.razorpayPaymentId,
+          failureReason: orders.failureReason,
+          accessExpiresAt: orders.accessExpiresAt,
+          paidAt: orders.paidAt,
+          createdAt: orders.createdAt,
+          buyerId: users.id,
+          firstName: users.firstName,
+          lastName: users.lastName,
+          email: users.email,
+          mobileNumber: users.mobileNumber,
+        })
+        .from(orders)
+        .innerJoin(users, eq(users.id, orders.userId))
+        .where(eq(orders.tenantId, admin.tenantId))
+        .orderBy(desc(orders.createdAt))
+        .limit(1000);
+      res.json(rows.map(({ amountPaise, ...o }) => ({ ...o, amount: amountPaise / 100 })));
     }),
   );
 

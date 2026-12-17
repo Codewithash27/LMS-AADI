@@ -21,6 +21,8 @@ type PublicPackage = {
   originalPrice: number | null;
   currency: string;
   accessDays: number | null;
+  videoHours: number | null;
+  courseDurationDays: number | null;
   features: string[];
   courses: string[];
   onSale: boolean;
@@ -105,6 +107,11 @@ function PackageSummary({ pkg }: { pkg: PublicPackage }) {
         <p className="flex items-center gap-2 text-sm text-muted-foreground">
           <Clock className="h-4 w-4" /> {accessLabel(pkg.accessDays)} from the day you pay
         </p>
+        {(pkg.videoHours || pkg.courseDurationDays) && (
+          <p className="text-sm text-muted-foreground">
+            {[pkg.videoHours && `${pkg.videoHours} hours of live videos`, pkg.courseDurationDays && `${pkg.courseDurationDays}-day course`].filter(Boolean).join(" · ")}
+          </p>
+        )}
         <div>
           <p className="mb-2 text-sm font-semibold">Courses included</p>
           <ul className="space-y-1 text-sm">

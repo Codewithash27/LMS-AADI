@@ -12,6 +12,7 @@ import {
   Menu,
   Palette,
   Search,
+  ShoppingBag,
   UserRound,
   Users,
   X,
@@ -125,6 +126,17 @@ export default function Sidebar({
             { id: "students-list", label: "All Students", href: "/admin/students" },
             { id: "batches", label: "Batches", href: "/admin/batches" },
           ],
+        },
+        {
+          id: "packages",
+          label: "Packages & Transactions",
+          href: "/admin/packages",
+          icon: (
+            <NavIcon>
+              <ShoppingBag strokeWidth={2} />
+            </NavIcon>
+          ),
+          color: themeColor.primary,
         },
         {
           id: "reports",

@@ -1,4 +1,4 @@
-import { pgTable, text, serial, integer, boolean, timestamp, jsonb, date, time, index, uniqueIndex, json } from "drizzle-orm/pg-core";
+import { pgTable, text, serial, integer, real, boolean, timestamp, jsonb, date, time, index, uniqueIndex, json } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
@@ -473,6 +473,10 @@ export const packages = pgTable(
     currency: text("currency").notNull().default("INR"),
     /** How long access lasts after payment; null = lifetime. */
     accessDays: integer("access_days"),
+    /** Total hours of live/recorded video in the package (shown to buyers). */
+    videoHours: real("video_hours"),
+    /** Length of the course programme in days, e.g. a 45-day course (shown to buyers). */
+    courseDurationDays: integer("course_duration_days"),
     features: jsonb("features").$type<string[]>().notNull().default([]),
     isActive: boolean("is_active").notNull().default(true),
     publishStart: timestamp("publish_start"),
