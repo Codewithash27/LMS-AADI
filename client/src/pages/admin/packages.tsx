@@ -71,6 +71,7 @@ const monthKey = (d: string) => {
   const t = new Date(d);
   return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}`;
 };
+const MONTH_NAMES = Array.from({ length: 12 }, (_, i) => new Date(2000, i, 1).toLocaleDateString("en-IN", { month: "long" }));
 const monthLabel = (key: string) => {
   const [y, m] = key.split("-").map(Number);
   return new Date(y, m - 1, 1).toLocaleDateString("en-IN", { month: "long", year: "numeric" });
@@ -449,7 +450,13 @@ function PackagesTab({ search, courses, onEdit }: { search: string; courses: Cou
 
 function OrdersTab({ search }: { search: string }) {
   const [status, setStatus] = useState<string>("all");
-  const [month, setMonth] = useState<string>("all");
+  const [year, setYear] = useState<string>(String(new Date().getFullYear())); // "all" or e.g. "2026"
+  const [month, setMonth] = useState<string>("all"); // "all" or "01".."12", only used with a year
+  const inPeriod = (o: AdminOrder) => {
+    const key = monthKey(o.paidAt ?? o.createdAt); // "2026-12"
+    if (year === "all") return true;
+    return key.startsWith(`${year}-`) && (month === "all" || key.endsWith(`-${month}`));
+  };
   const { data = [], isLoading } = useQuery<AdminOrder[]>({ queryKey: ["/api/admin/orders"] });
   const term = search.trim().toLowerCase();
   const filtered = useMemo(
@@ -457,7 +464,7 @@ function OrdersTab({ search }: { search: string }) {
       data.filter(
         (o) =>
           (status === "all" || o.status === status) &&
-          (month === "all" || monthKey(o.paidAt ?? o.createdAt) === month) &&
+          inPeriod(o) &&
           (!term ||
             `${o.firstName} ${o.lastName}`.toLowerCase().includes(term) ||
             o.email.toLowerCase().includes(term) ||
@@ -465,11 +472,18 @@ function OrdersTab({ search }: { search: string }) {
             o.packageName.toLowerCase().includes(term) ||
             (o.razorpayPaymentId ?? "").toLowerCase().includes(term)),
       ),
-    [data, status, month, term],
+    [data, status, year, month, term],
   );
   const { page, pageSize, total, pageItems, setPage, setPageSize } = useClientPagination(filtered, 10);
-  const months = useMemo(() => Array.from(new Set(data.map((o) => monthKey(o.paidAt ?? o.createdAt)))).sort().reverse(), [data]);
-  const paid = data.filter((o) => o.status === "paid" && (month === "all" || monthKey(o.paidAt ?? o.createdAt) === month));
+  // Oldest first: from 2 years ago (or the oldest transaction, if earlier) up to 10 years ahead, e.g. 2024 … 2036.
+  const YEARS_AHEAD = 10;
+  const years = useMemo(() => {
+    const now = new Date().getFullYear();
+    const oldest = Math.min(now - 2, ...data.map((o) => Number(monthKey(o.paidAt ?? o.createdAt).slice(0, 4))));
+    return Array.from({ length: now + YEARS_AHEAD - oldest + 1 }, (_, i) => String(oldest + i));
+  }, [data]);
+  const paid = data.filter((o) => o.status === "paid" && inPeriod(o));
+  const periodLabel = year === "all" ? "All years" : month === "all" ? year : monthLabel(`${year}-${month}`);
 
   if (isLoading) return <Loader2 className="mx-auto my-10 h-8 w-8 animate-spin text-primary" />;
 
@@ -477,19 +491,38 @@ function OrdersTab({ search }: { search: string }) {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-muted-foreground">
-          {month !== "all" && <>{monthLabel(month)}: </>}
+          {periodLabel && <>{periodLabel}: </>}
           <b className="text-foreground">{paid.length}</b> paid · <b className="text-foreground">{inr(paid.reduce((s, o) => s + o.amount, 0))}</b> collected
         </p>
         <div className="flex flex-wrap gap-2">
-        <Select value={month} onValueChange={setMonth}>
-          <SelectTrigger className="w-[180px]" aria-label="Month">
+        <Select
+          value={year}
+          onValueChange={(v) => {
+            setYear(v);
+            if (v === "all") setMonth("all");
+          }}
+        >
+          <SelectTrigger className="w-[130px]" aria-label="Year">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent className="max-h-72">
+            <SelectItem value="all">All years</SelectItem>
+            {years.map((y) => (
+              <SelectItem key={y} value={y}>
+                {y}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <Select value={month} onValueChange={setMonth} disabled={year === "all"}>
+          <SelectTrigger className="w-[150px]" aria-label="Month" title={year === "all" ? "Pick a year to filter by month" : undefined}>
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="all">All months</SelectItem>
-            {months.map((m) => (
-              <SelectItem key={m} value={m}>
-                {monthLabel(m)}
+            {MONTH_NAMES.map((name, i) => (
+              <SelectItem key={name} value={String(i + 1).padStart(2, "0")}>
+                {name}
               </SelectItem>
             ))}
           </SelectContent>
@@ -523,7 +556,7 @@ function OrdersTab({ search }: { search: string }) {
           <div className="text-center">
             <Receipt className="mx-auto mb-3 h-12 w-12 text-muted-foreground/40" />
             <h3 className="mb-1 text-lg font-semibold">No transactions</h3>
-            <p className="text-[15px] text-muted-foreground">{term || status !== "all" || month !== "all" ? "No transactions match these filters." : "Transactions appear here when someone checks out."}</p>
+            <p className="text-[15px] text-muted-foreground">{term || status !== "all" || month !== "all" ? "No transactions match these filters." : data.length && year !== "all" ? `No transactions in ${year}.` : "Transactions appear here when someone checks out."}</p>
           </div>
         }
         page={page}
