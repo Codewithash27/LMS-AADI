@@ -219,6 +219,6 @@ const gy=()=>window.pageYOffset||document.documentElement.scrollTop||document.bo
 function sc(){const h=document.documentElement;$("#up").classList.toggle("s",gy()>300);$("#pb").style.width=gy()/Math.max(1,h.scrollHeight-innerHeight)*100+"%"}
 addEventListener("scroll",sc,{passive:true,capture:true});sc();
 $("#up").addEventListener("click",()=>{try{window.scrollTo({top:0,behavior:"smooth"})}catch(e){window.scrollTo(0,0)}document.documentElement.scrollTop=0;document.body.scrollTop=0;setTimeout(()=>{if(gy()>0){window.scrollTo(0,0)}},900)});
-</script><!-- Aadi Technology Buy pop-up: replace YOUR-LMS-DOMAIN (both places) with the live LMS address -->
-<script src="https://YOUR-LMS-DOMAIN/embed/checkout-popup.js" data-lms="https://YOUR-LMS-DOMAIN" data-whatsapp="918983282779" defer></script>
+</script><!-- Aadi Technology Buy pop-up: loads from the live LMS (lms.aaditechnology.com) -->
+<script src="https://lms.aaditechnology.com/embed/checkout-popup.js" data-lms="https://lms.aaditechnology.com" data-whatsapp="918983282779" defer></script>
 </body></html>
