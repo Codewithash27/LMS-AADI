@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { Button } from "@/components/ui/button";
@@ -11,7 +11,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { TableCell, TableRow } from "@/components/ui/table";
-import { ChevronLeft, ChevronRight, Copy, ExternalLink, Loader2, Package as PackageIcon, Pencil, Plus, Receipt } from "lucide-react";
+import { Copy, ExternalLink, Loader2, Package as PackageIcon, Pencil, Plus, Receipt } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import DashboardLayout from "@/components/layout/dashboard-layout";
 import Header from "@/components/layout/header";
@@ -448,56 +448,7 @@ function PackagesTab({ search, courses, onEdit }: { search: string; courses: Cou
   );
 }
 
-/**
- * Year filter with no upper or lower limit: ‹ › step one year, or type any 4-digit year.
- * value is "all" or a year like "2026".
- */
-function YearPicker({ value, onChange }: { value: string; onChange: (v: string) => void }) {
-  const [draft, setDraft] = useState(value === "all" ? "" : value);
-  useEffect(() => setDraft(value === "all" ? "" : value), [value]);
-  const thisYear = new Date().getFullYear();
-  // From "All years", either arrow lands on the current year first.
-  const step = (by: number) => onChange(String(value === "all" ? thisYear : Number(value) + by));
-  const valid = (v: string) => /^\d{4}$/.test(v) && Number(v) >= 1900;
-  const commit = () => (valid(draft) ? onChange(draft) : setDraft(value === "all" ? "" : value));
-
-  return (
-    <div className="flex items-center gap-2">
-      <div className="flex h-10 items-center rounded-md border border-input bg-background">
-        <Button type="button" variant="ghost" size="icon" className="h-9 w-8" aria-label="Previous year" onClick={() => step(-1)}>
-          <ChevronLeft className="h-4 w-4" />
-        </Button>
-        <input
-          aria-label="Year"
-          inputMode="numeric"
-          maxLength={4}
-          placeholder="All years"
-          className="w-[78px] bg-transparent text-center text-sm font-medium outline-none placeholder:font-normal placeholder:text-muted-foreground"
-          value={draft}
-          onChange={(e) => {
-            const v = e.target.value.replace(/\D/g, "").slice(0, 4);
-            setDraft(v);
-            if (valid(v)) onChange(v);
-          }}
-          onBlur={commit}
-          onKeyDown={(e) => e.key === "Enter" && commit()}
-        />
-        <Button type="button" variant="ghost" size="icon" className="h-9 w-8" aria-label="Next year" onClick={() => step(1)}>
-          <ChevronRight className="h-4 w-4" />
-        </Button>
-      </div>
-      <Button
-        type="button"
-        variant={value === "all" ? "secondary" : "outline"}
-        className="h-10"
-        aria-pressed={value === "all"}
-        onClick={() => onChange("all")}
-      >
-        All years
-      </Button>
-    </div>
-  );
-}
+const YEARS = [2025, 2026, 2027, 2028, 2029, 2030];
 
 function OrdersTab({ search }: { search: string }) {
   const [status, setStatus] = useState<string>("all");
@@ -539,13 +490,25 @@ function OrdersTab({ search }: { search: string }) {
           <b className="text-foreground">{paid.length}</b> paid · <b className="text-foreground">{inr(paid.reduce((s, o) => s + o.amount, 0))}</b> collected
         </p>
         <div className="flex flex-wrap gap-2">
-        <YearPicker
+        <Select
           value={year}
-          onChange={(v) => {
+          onValueChange={(v) => {
             setYear(v);
             if (v === "all") setMonth("all");
           }}
-        />
+        >
+          <SelectTrigger className="w-[130px]" aria-label="Year">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All years</SelectItem>
+            {YEARS.map((y) => (
+              <SelectItem key={y} value={String(y)}>
+                {y}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
         <Select value={month} onValueChange={setMonth} disabled={year === "all"}>
           <SelectTrigger className="w-[150px]" aria-label="Month" title={year === "all" ? "Pick a year to filter by month" : undefined}>
             <SelectValue />

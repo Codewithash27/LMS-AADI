@@ -184,19 +184,20 @@ const C=[
 
 
 // LMS package "Checkout link name" for each course in C (same order). Used by the Buy pop-up.
+const LMS="https://lms.aaditechnology.com";
 const SLUG=["sql-fundamentals","agile-scrum","power-bi-ai","python-data-analytics","data-analytics-ai"];
 const rs=n=>"₹"+n.toLocaleString("en-IN"),en=c=>WA+encodeURIComponent("Hi Aadi Technology, I want to enroll in: "+c.n);
 const G=["#0f766e,#0b1626","#b45309,#0b1626","#1d4ed8,#0b1626","#15803d,#0b1626","#6d28d9,#0b1626"],IC=["db","loop","chart","code","layers"],ic=n=>`<svg class="i"><use href="#i-${n}"/></svg>`;
 $("#wg").innerHTML=why.map((w,i)=>`<div class="c rv"><span class="n0">0${i+1}</span><span class="ic">${ic(["layers","code","users","clock","wallet"][i])}</span><h3>${w[1]}</h3><p>${w[2]}</p></div>`).join("");
 $("#cg").innerHTML=C.map((c,i)=>`<div class="c cc rv"><div class="ch" style="--g:${G[i]}"><span class="ci">${ic(IC[i])}</span><span class="pl">${ic("clock")}Duration: ${c.du}</span><span class="pl">${ic("bars")}Level: ${c.l}</span></div><div class="cb"><h3>${c.n}</h3><p>${c.d}</p>
 <div class="pr"><small>Fee:</small>${rs(c.f)}${c.o?`<s>Original ${rs(c.o)}</s>`:""}</div><div class="chips"><b>Skills:</b>${c.sk.split(" | ").map(s=>`<span>${s}</span>`).join("")}</div>
-<div class="row"><a class="btn" href="#details" onclick="tab(${i})">View Course Details</a><a class="btn p" target="_blank" rel="noopener" href="${en(c)}" data-aadi-buy="${SLUG[i]}">Enroll Now</a></div></div></div>`).join("");
+<div class="row"><a class="btn" href="#details" onclick="tab(${i})">View Course Details</a><a class="btn p" href="${LMS}/checkout/${SLUG[i]}">Enroll Now</a></div></div></div>`).join("");
 $("#fc").innerHTML=C.map(c=>`<div class="bar"><b><span>${c.n}</span><span>${rs(c.f)}${c.o?" / "+rs(c.o):""}</span></b><i><u data-w="${c.f/50}"></u>${c.o?`<u class="o" data-w="${c.o/50}"></u>`:""}</i></div>`).join("");
 $("#dc").innerHTML=C.map(c=>`<div class="bar"><b><span>${c.n}</span><span>${c.du}</span></b><i><u data-w="${c.dn/30*100}"></u></i></div>`).join("");
 $("#tb").innerHTML=C.map((c,i)=>`<button onclick="tab(${i})">${ic(IC[i])}${c.n}<span class="pg"><u></u></span></button>`).join("");
 let cur=0,t=0,hov=false;
 function tab(i){cur=i;t=0;[...$("#tb").children].forEach((b,j)=>{b.classList.toggle("on",i==j);b.querySelector("u").style.width="0"});const c=C[i];
-$("#pn").innerHTML=`<aside class="as" style="--g:${G[i]}"><span class="ci">${ic(IC[i])}</span><h3>${c.n}</h3><p>${c.tl}</p><b>${c.hd}</b>${c.mt.length?`<div class="mt">${c.mt.map(m=>`<span>${m}</span>`).join("")}</div>`:""}<div class="row" style="margin-top:16px"><a class="btn p" target="_blank" rel="noopener" href="${en(c)}" data-aadi-buy="${SLUG[i]}">Enroll Now – ${rs(c.f)}</a><a class="btn" href="#contact">Talk to Our Team</a></div></aside>
+$("#pn").innerHTML=`<aside class="as" style="--g:${G[i]}"><span class="ci">${ic(IC[i])}</span><h3>${c.n}</h3><p>${c.tl}</p><b>${c.hd}</b>${c.mt.length?`<div class="mt">${c.mt.map(m=>`<span>${m}</span>`).join("")}</div>`:""}<div class="row" style="margin-top:16px"><a class="btn p" href="${LMS}/checkout/${SLUG[i]}">Enroll Now – ${rs(c.f)}</a><a class="btn" href="#contact">Talk to Our Team</a></div></aside>
 <div class="ms"><div class="bx"><h4>${ic("book")}Course Overview</h4><p>${c.ov}</p></div><div class="bx"><h4>${ic("layers")}What You'll Learn</h4><div class="mods">${c.lr.map(m=>`<div class="md">${m[0]?`<b>${m[0]}</b>`:""}<ul>${L(m[1])}</ul></div>`).join("")}</div></div>
 <div class="h2"><div class="bx"><h4>${ic("users")}Who Is This Course For?</h4><ul>${L(c.wh)}</ul></div><div class="bx"><h4>${ic("check")}Requirements</h4><ul>${L(c.rq)}</ul></div></div><div class="bx oc"><h4>${ic("target")}Course Outcomes</h4><p>${c.oc}</p></div></div>`}
 tab(0);setInterval(()=>{if(hov)return;t+=100;const u=$("#tb").children[cur].querySelector("u");u.style.width=Math.min(100,t/50)+"%";if(t>=5000)tab((cur+1)%C.length)},100);
@@ -220,5 +221,5 @@ function sc(){const h=document.documentElement;$("#up").classList.toggle("s",gy(
 addEventListener("scroll",sc,{passive:true,capture:true});sc();
 $("#up").addEventListener("click",()=>{try{window.scrollTo({top:0,behavior:"smooth"})}catch(e){window.scrollTo(0,0)}document.documentElement.scrollTop=0;document.body.scrollTop=0;setTimeout(()=>{if(gy()>0){window.scrollTo(0,0)}},900)});
 </script><!-- Aadi Technology Buy pop-up: loads from the live LMS (lms.aaditechnology.com) -->
-<script src="https://lms.aaditechnology.com/embed/checkout-popup.js" data-lms="https://lms.aaditechnology.com" data-whatsapp="918983282779" defer></script>
+
 </body></html>
