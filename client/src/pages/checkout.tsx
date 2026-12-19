@@ -155,7 +155,17 @@ function AuthBox() {
     setBusy(true);
     try {
       if (kind === "signup") await done(await apiRequest("POST", "/api/checkout/register", form));
-      else await done(await apiRequest("POST", "/api/login", { username: login.username.trim().toLowerCase(), password: login.password }));
+      else {
+        // Usernames are case-sensitive on the server. Try exactly what was typed first
+        // (e.g. "GayatriK26"), then the lower-case form (accounts made at checkout use a lower-case email).
+        const typed = login.username.trim();
+        try {
+          await done(await apiRequest("POST", "/api/login", { username: typed, password: login.password }));
+        } catch (first) {
+          if (typed === typed.toLowerCase()) throw first;
+          await done(await apiRequest("POST", "/api/login", { username: typed.toLowerCase(), password: login.password }));
+        }
+      }
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Something went wrong";
       setError(kind === "login" && /unauthorized/i.test(msg) ? "Wrong email or password." : msg);
