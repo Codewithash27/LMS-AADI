@@ -10,6 +10,8 @@ import { useAuth } from "@/hooks/use-auth";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { CheckCircle2, Clock, Loader2, Lock, MessageCircle, ShieldCheck, XCircle } from "lucide-react";
 
+import logo from "@/assets/aadi-logo.png";
+
 const BRAND = "Aadi Technology";
 
 type PublicPackage = {
@@ -73,9 +75,9 @@ function loadRazorpayScript(): Promise<void> {
 function Shell({ children }: { children: React.ReactNode }) {
   return (
     <div className="min-h-screen bg-gradient-to-br from-[#EEF3F5] via-white to-[#E4EBEE]">
-      <header className="border-b bg-white/80 backdrop-blur">
+      <header className="border-b bg-white">
         <div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-3">
-          <span className="font-heading text-lg font-bold text-primary">{BRAND}</span>
+          <img src={logo} alt={BRAND} className="h-16 w-auto sm:h-[88px]" />
           <span className="flex items-center gap-1 text-xs text-muted-foreground">
             <ShieldCheck className="h-4 w-4" /> Secure checkout
           </span>
